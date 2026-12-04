@@ -18,6 +18,23 @@
 -keep class org.eclipse.paho.clent.mqttv3.** { *; }
 -keep class org.eclipse.paho.client.mqttv3.logging.JSR47Logger { *; }
 
+## HiveMQ MQTT client
+# Netty creates channels, and JCTools finds queue fields, by reflection.
+# See https://hivemq.github.io/hivemq-mqtt-client/docs/installation/android/
+-keepclassmembernames class io.netty.** { *; }
+-keepclassmembers class io.netty.** { *; }
+-keepclassmembers class org.jctools.** { *; }
+# Optional dependencies of Netty and HiveMQ that we don't include: native transports and TLS, HTTP
+# (only for MQTT over WebSocket), proxies, and other logging and ALPN implementations.
+-dontwarn io.netty.channel.epoll.**
+-dontwarn io.netty.handler.codec.http.**
+-dontwarn io.netty.handler.proxy.**
+-dontwarn io.netty.internal.tcnative.**
+-dontwarn org.apache.log4j.**
+-dontwarn org.apache.logging.log4j.**
+-dontwarn org.eclipse.jetty.alpn.**
+-dontwarn org.eclipse.jetty.npn.**
+
 ## Conscrypt
 -keep class org.conscrypt.** { *; }
 

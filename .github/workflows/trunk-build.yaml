@@ -40,6 +40,8 @@ jobs:
           gradle-cache-encryption-key: ${{ secrets.GradleEncryptionKey }}
   publish-to-play-store:
     name: "Publish to Play Store"
+    # Forks don't have the signing and Play Store credentials
+    if: github.repository == 'owntracks/android'
     runs-on: ubuntu-latest
     permissions:
       contents: read
