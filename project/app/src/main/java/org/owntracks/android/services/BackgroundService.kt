@@ -62,6 +62,8 @@ import org.owntracks.android.data.waypoints.WaypointsRepo
 import org.owntracks.android.di.CoroutineScopes
 import org.owntracks.android.geocoding.GeocoderProvider
 import org.owntracks.android.location.ActivityRecognitionClient
+import org.owntracks.android.location.ActivityUpdateDeliveries
+import org.owntracks.android.location.ActivityUpdatesWatchdog
 import org.owntracks.android.location.LatLng
 import org.owntracks.android.location.LocationAvailability
 import org.owntracks.android.location.LocationCallback
@@ -363,6 +365,19 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
   // updates, which resets its transition detector and can drop transitions entirely.
   private var activityUpdatesRegistered = false
 
+  // Registers again if Play Services accepts the registration but then never delivers anything.
+  private val activityUpdatesWatchdog by lazy {
+    ActivityUpdatesWatchdog(lifecycleScope, ActivityUpdateDeliveries.count) {
+      if (
+          preferences.autoMonitoringByActivity &&
+              requirementsChecker.hasActivityRecognitionPermission()
+      ) {
+        activityRecognitionClient.removeActivityUpdates()
+        requestActivityUpdates()
+      }
+    }
+  }
+
   // Whether this process has run setupAndStartService(). Location wake-ups arrive on the location
   // interval, so they must be able to tell "the process died and I am reviving it" — the case the
   // wake-up registration exists for — from the far more common "everything is fine".
@@ -503,6 +518,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       activityRecognitionClient.removeActivityUpdates()
     }
     activityUpdatesRegistered = false
+    activityUpdatesWatchdog.stop()
     speedIndicatesDriving = false
     consecutiveDrivingSpeedFixes = 0
     preferences.unregisterOnPreferenceChangedListener(this)
@@ -753,18 +769,32 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
         Timber.d(
             "Activity-based adaptive monitoring enabled; requesting activity transition updates"
         )
-        // Set optimistically so repeated setup calls don't stack duplicate in-flight requests;
-        // reset on async failure so the next service start retries instead of believing a dead
-        // registration is alive forever.
-        activityUpdatesRegistered = true
-        activityRecognitionClient.requestActivityUpdates { activityUpdatesRegistered = false }
+        requestActivityUpdates()
       }
-    } else if (activityUpdatesRegistered) {
-      activityRecognitionClient.removeActivityUpdates()
-      activityUpdatesRegistered = false
-      // Stop attaching a now-stale activity to outgoing locations.
-      locationRepo.currentMotionActivities = null
+    } else {
+      activityUpdatesWatchdog.stop()
+      if (activityUpdatesRegistered) {
+        activityRecognitionClient.removeActivityUpdates()
+        activityUpdatesRegistered = false
+        // Stop attaching a now-stale activity to outgoing locations.
+        locationRepo.currentMotionActivities = null
+      }
     }
+  }
+
+  private fun requestActivityUpdates() {
+    // Set optimistically so repeated setup calls don't stack duplicate in-flight requests; reset on
+    // async failure so the next service start retries instead of believing a dead registration is
+    // alive forever.
+    activityUpdatesRegistered = true
+    val deliveriesBeforeRegistering = ActivityUpdateDeliveries.count.value
+    activityRecognitionClient.requestActivityUpdates(
+        onRegistered = {
+          // The callback can land after the feature was switched off or the service destroyed
+          if (activityUpdatesRegistered) activityUpdatesWatchdog.start(deliveriesBeforeRegistering)
+        },
+        onFailure = { activityUpdatesRegistered = false },
+    )
   }
 
   private fun notifyUserOfBackgroundLocationRestriction() {

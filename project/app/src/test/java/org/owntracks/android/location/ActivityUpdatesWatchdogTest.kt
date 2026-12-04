@@ -1,0 +1,84 @@
+package org.owntracks.android.location
+
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ActivityUpdatesWatchdogTest {
+  private val deliveries = MutableStateFlow(0L)
+  private var reRegistrations = 0
+
+  private fun TestScope.watchdog() =
+      ActivityUpdatesWatchdog(backgroundScope, deliveries) { reRegistrations++ }
+
+  @Test
+  fun `a delivery within the wait means no re-registration`() = runTest {
+    watchdog().start(deliveries.value)
+    advanceTimeBy(ActivityUpdatesWatchdog.INITIAL_WAIT - 1.seconds)
+    deliveries.value++
+    advanceTimeBy(24.hours)
+    assertEquals(0, reRegistrations)
+  }
+
+  @Test
+  fun `a delivery that arrived before the watchdog started counts`() = runTest {
+    val before = deliveries.value
+    deliveries.value++
+    watchdog().start(before)
+    advanceTimeBy(24.hours)
+    assertEquals(0, reRegistrations)
+  }
+
+  @Test
+  fun `silence re-registers with a growing wait until something is delivered`() = runTest {
+    watchdog().start(deliveries.value)
+    advanceTimeBy(ActivityUpdatesWatchdog.INITIAL_WAIT + 1.seconds)
+    assertEquals(1, reRegistrations)
+    // The second wait is twice as long as the first
+    advanceTimeBy(ActivityUpdatesWatchdog.INITIAL_WAIT)
+    assertEquals(1, reRegistrations)
+    advanceTimeBy(ActivityUpdatesWatchdog.INITIAL_WAIT)
+    assertEquals(2, reRegistrations)
+
+    deliveries.value++
+    advanceTimeBy(24.hours)
+    assertEquals(2, reRegistrations)
+  }
+
+  @Test
+  fun `the wait is capped so retries continue`() = runTest {
+    watchdog().start(deliveries.value)
+    advanceTimeBy(24.hours)
+    val afterOneDay = reRegistrations
+    advanceTimeBy(ActivityUpdatesWatchdog.MAX_WAIT)
+    assertEquals(afterOneDay + 1, reRegistrations)
+  }
+
+  @Test
+  fun `starting again while waiting does not reset the wait`() = runTest {
+    val watchdog = watchdog()
+    watchdog.start(deliveries.value)
+    advanceTimeBy(ActivityUpdatesWatchdog.INITIAL_WAIT - 1.seconds)
+    watchdog.start(deliveries.value)
+    advanceTimeBy(2.seconds)
+    assertEquals(1, reRegistrations)
+  }
+
+  @Test
+  fun `stopping prevents re-registration`() = runTest {
+    val watchdog = watchdog()
+    watchdog.start(deliveries.value)
+    runCurrent()
+    watchdog.stop()
+    advanceTimeBy(24.hours)
+    assertEquals(0, reRegistrations)
+  }
+}

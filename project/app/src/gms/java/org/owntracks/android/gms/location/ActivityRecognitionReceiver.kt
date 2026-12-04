@@ -11,6 +11,7 @@ import com.google.android.gms.location.ActivityTransitionResult
 import com.google.android.gms.location.DetectedActivity
 import dagger.hilt.android.EarlyEntryPoints
 import org.owntracks.android.BaseApp
+import org.owntracks.android.location.ActivityUpdateDeliveries
 import org.owntracks.android.services.BackgroundService
 import org.owntracks.android.services.DetectedActivityChange
 import org.owntracks.android.services.worker.ActivityChangeWorker
@@ -26,8 +27,14 @@ import timber.log.Timber
 class ActivityRecognitionReceiver : BroadcastReceiver(), ServiceStarter by ServiceStarter.Impl() {
   override fun onReceive(context: Context, intent: Intent) {
     when {
-      ActivityTransitionResult.hasResult(intent) -> handleTransitionResult(context, intent)
-      ActivityRecognitionResult.hasResult(intent) -> handleSampleResult(context, intent)
+      ActivityTransitionResult.hasResult(intent) -> {
+        ActivityUpdateDeliveries.record()
+        handleTransitionResult(context, intent)
+      }
+      ActivityRecognitionResult.hasResult(intent) -> {
+        ActivityUpdateDeliveries.record()
+        handleSampleResult(context, intent)
+      }
       else -> Timber.d("Received intent without an activity result; ignoring")
     }
   }
