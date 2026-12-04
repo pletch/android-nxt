@@ -41,14 +41,13 @@ fun locationCallbackFlow(client: FusedLocationProviderClient): Flow<Location> = 
       }
   client
       .requestLocationUpdates(
-          // Balanced power for the on-screen "blue dot": high accuracy every 2s pins the GPS on
-          // (and the location privacy indicator) the whole time the map is open, which is overkill
-          // for a viewing map. Balanced + a 5s cadence lets the provider duty-cycle while keeping
-          // the dot perfectly usable; the foreground tracking service still drives the actual
-          // fixes.
+          // High accuracy for the on-screen "blue dot": since Android 16 QPR1, balanced power no
+          // longer uses GNSS, so the dot would only have wifi and cell positions, which can be
+          // hundreds of metres out while driving. This keeps GNSS on while the map is open, but the
+          // request is released when the map isn't visible, so background tracking is unaffected.
           LocationRequest(
                   smallestDisplacement = 5f,
-                  priority = LocatorPriority.BalancedPowerAccuracy,
+                  priority = LocatorPriority.HighAccuracy,
                   interval = Duration.ofSeconds(5),
                   waitForAccurateLocation = false,
               )
