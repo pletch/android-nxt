@@ -322,7 +322,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       currentDrivingIntervalSeconds =
           DrivingSpeedTier.intervalSecondsForSpeed(speedKmh, currentDrivingIntervalSeconds)
       locationRepo.currentMotionActivities = DetectedActivityChange.IN_VEHICLE.toMotionActivities()
-      activityMonitoringModeController.onActivityChange(DetectedActivityChange.IN_VEHICLE)
+      activityMonitoringModeController.onVehicleSpeedDetected()
     } else if (speedIndicatesDriving && speedKmh < DrivingSpeedTier.DRIVING_EXIT_KMH) {
       speedIndicatesDriving = false
       // Only revert the boost we engaged from speed; if AR has since switched us to an on-foot /

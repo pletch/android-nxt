@@ -100,7 +100,18 @@ class ActivityMonitoringModeController(
     }
   }
 
-  private fun onActiveDetected(onFoot: Boolean) {
+  /**
+   * Driving detected from GPS speed rather than Activity Recognition. Boosts like
+   * [onActivityChange] with [DetectedActivityChange.IN_VEHICLE], but without the entry delay: the
+   * delay is there to filter out brief bursts of activity, and a fix at vehicle speed already
+   * confirms the drive.
+   */
+  @Synchronized
+  fun onVehicleSpeedDetected() {
+    onActiveDetected(onFoot = false, skipEntryDelay = true)
+  }
+
+  private fun onActiveDetected(onFoot: Boolean, skipEntryDelay: Boolean = false) {
     if (!proceedWithActiveDetection()) return
     cancelPendingRevert()
     if (preferences.monitoring == MonitoringMode.Move) {
@@ -119,8 +130,9 @@ class ActivityMonitoringModeController(
     }
     val alreadyBoosted = preferences.locatorBoostedByActivity || preferences.locatorBoostedByDriving
     val entryDelaySeconds = preferences.activityEntryDelaySeconds
-    if (alreadyBoosted || entryDelaySeconds <= 0) {
-      // Already high accuracy (just switch transport profile if needed), or no entry dwell set.
+    if (alreadyBoosted || entryDelaySeconds <= 0 || skipEntryDelay) {
+      // Already high accuracy (just switch transport profile if needed), no entry dwell set, or
+      // the caller has already confirmed the activity.
       cancelPendingEntry()
       applyBoost(onFoot)
     } else {

@@ -457,6 +457,55 @@ class ActivityMonitoringModeControllerTest {
   }
 
   @Test
+  fun `driving detected from speed boosts at once despite the entry delay`() = runTest {
+    preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
+    preferences.boostLocatorWhileDriving = true
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+
+    controller.onVehicleSpeedDetected()
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByDriving)
+  }
+
+  @Test
+  fun `driving from Activity Recognition still waits for the entry delay`() = runTest {
+    preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
+    preferences.boostLocatorWhileDriving = true
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+
+    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByDriving)
+    advanceTimeBy(ENTRY_DELAY_SECONDS * 1000L + 1000L)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByDriving)
+  }
+
+  @Test
+  fun `speed detection during a pending entry delay boosts at once`() = runTest {
+    preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
+    preferences.boostLocatorWhileDriving = true
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+
+    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
+    advanceTimeBy(5_000L)
+    controller.onVehicleSpeedDetected()
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByDriving)
+  }
+
+  @Test
+  fun `speed detection respects a manual monitoring override`() = runTest {
+    preferences.boostLocatorWhileDriving = true
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onMonitoringModeChangedExternally(MonitoringMode.Significant)
+
+    controller.onVehicleSpeedDetected()
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByDriving)
+  }
+
+  @Test
   fun `detected activity maps to the OwnTracks motionactivities vocabulary`() {
     assertEquals(listOf("walking"), DetectedActivityChange.ON_FOOT.toMotionActivities())
     assertEquals(listOf("automotive"), DetectedActivityChange.IN_VEHICLE.toMotionActivities())
