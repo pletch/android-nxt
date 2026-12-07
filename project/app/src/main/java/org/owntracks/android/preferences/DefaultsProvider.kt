@@ -21,7 +21,8 @@ interface DefaultsProvider {
       // walking pace would withhold genuine fixes from anyone actually running.
       Preferences::activityOnFootMaxImplausibleSpeedKmh -> 19
       Preferences::activityOnFootMinImplausibleJumpMetres -> 100
-      Preferences::activityEntryDelaySeconds -> 0
+      // Long enough that walking around indoors doesn't switch GNSS on
+      Preferences::activityEntryDelaySeconds -> 60
       Preferences::activityRevertDelaySeconds -> 180
       Preferences::autoMonitoringByActivity -> false
       Preferences::boostLocatorWhileDriving -> true

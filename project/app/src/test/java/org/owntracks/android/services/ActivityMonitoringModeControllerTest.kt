@@ -24,6 +24,8 @@ class ActivityMonitoringModeControllerTest {
     preferences = Preferences(InMemoryPreferencesStore(), SimpleIdlingResource("mock", true))
     preferences.autoMonitoringByActivity = true
     preferences.activityRevertDelaySeconds = REVERT_DELAY_SECONDS
+    // Most tests are about what happens once boosted, so boost at once unless a test says otherwise
+    preferences.activityEntryDelaySeconds = 0
     preferences.monitoring = MonitoringMode.Significant
     preferences.locatorInterval = BASE_INTERVAL
     preferences.locatorDisplacement = BASE_DISPLACEMENT
