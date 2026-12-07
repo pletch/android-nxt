@@ -1,5 +1,7 @@
 package org.owntracks.android.services
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -45,6 +47,13 @@ fun DetectedActivityChange.toMotionActivities(): List<String> =
  * ([Preferences.activityRevertDelaySeconds]). A manual monitoring-mode change clears the boost and
  * suppresses it until the next clean still -> active cycle.
  *
+ * The on-foot boost is suspended while the GNSS receiver can't get a fix (see [onGnssFixChanged]),
+ * which mostly means walking around indoors: there the receiver runs at full power searching for
+ * satellites it can't see, and the fused provider falls back on wifi positions anyway. While
+ * suspended, it probes again with a growing delay in between, and resumes at once if another app's
+ * GNSS use shows that a fix is available. A still transition ends the suspension, so the next walk
+ * starts afresh.
+ *
  * Entry points are `@Synchronized`: a remote `setConfiguration` change can arrive on a background
  * thread while transitions are handled on the main thread.
  */
@@ -58,6 +67,15 @@ class ActivityMonitoringModeController(
 
   private var suppressedByManualOverride = false
   private var sawStillSinceOverride = false
+
+  // Whether the GNSS receiver has a fix right now, as last reported by onGnssFixChanged.
+  private var gnssHasFix = false
+  // Runs while the on-foot boost is on without a fix; suspends the boost if none arrives in time.
+  private var noFixJob: Job? = null
+  // Set while the on-foot boost is suspended for want of a fix; probeJob turns it back on to retry.
+  private var onFootBoostSuspended = false
+  private var probeJob: Job? = null
+  private var probeDelay = INITIAL_PROBE_DELAY
 
   /**
    * Clears a boost left stale by a previous process (e.g. killed mid-trip) so it can't drain power.
@@ -93,6 +111,10 @@ class ActivityMonitoringModeController(
       // Without Precise location, high accuracy is silently downgraded to coarse, so a boost gains
       // nothing.
       Timber.i("Active detected but Precise location isn't granted; skipping locator boost")
+      return
+    }
+    if (onFoot && onFootBoostSuspended) {
+      Timber.d("On foot, but the boost is suspended until a GNSS fix is available")
       return
     }
     val alreadyBoosted = preferences.locatorBoostedByActivity || preferences.locatorBoostedByDriving
@@ -135,8 +157,10 @@ class ActivityMonitoringModeController(
       } else {
         Timber.i("Boosting locator to high accuracy (on foot)")
         preferences.locatorBoostedByActivity = true
+        if (!gnssHasFix) armNoFixTimer(FIRST_FIX_TIMEOUT)
       }
     } else {
+      endOnFootSuspension()
       if (preferences.locatorBoostedByActivity) preferences.locatorBoostedByActivity = false
       if (preferences.locatorBoostedByDriving) {
         Timber.d("Driving; locator is already boosted")
@@ -163,6 +187,10 @@ class ActivityMonitoringModeController(
   private fun stillDetected() {
     // A brief active burst that never dwelled long enough to boost: drop the pending entry.
     cancelPendingEntry()
+    if (onFootBoostSuspended) {
+      Timber.i("Still detected; ending the on-foot boost suspension")
+      endOnFootSuspension()
+    }
     if (suppressedByManualOverride) {
       sawStillSinceOverride = true
       Timber.d("Still detected while suppressed; arming resume on the next active transition")
@@ -222,7 +250,86 @@ class ActivityMonitoringModeController(
     clearBoost()
   }
 
+  /**
+   * Called when the GNSS receiver gains or loses a fix (see
+   * [org.owntracks.android.location.GnssFixMonitor]). Losing the fix during an on-foot boost
+   * suspends the boost if it isn't regained within [FIX_LOST_TIMEOUT]; gaining one while suspended
+   * resumes the boost at once, which covers both a probe that succeeds and another app's GNSS use.
+   */
+  @Synchronized
+  fun onGnssFixChanged(hasFix: Boolean) {
+    gnssHasFix = hasFix
+    if (hasFix) {
+      cancelNoFixTimer()
+      probeDelay = INITIAL_PROBE_DELAY
+      if (onFootBoostSuspended) {
+        endOnFootSuspension()
+        if (preferences.monitoring != MonitoringMode.Move && hasPreciseLocation()) {
+          Timber.i("GNSS fix available; resuming the on-foot locator boost")
+          preferences.locatorBoostedByActivity = true
+        }
+      }
+    } else if (preferences.locatorBoostedByActivity) {
+      armNoFixTimer(FIX_LOST_TIMEOUT)
+    }
+  }
+
+  private fun armNoFixTimer(timeout: Duration) {
+    cancelNoFixTimer()
+    noFixJob = scope.launch {
+      delay(timeout)
+      onNoFixTimerElapsed(timeout)
+    }
+  }
+
+  @Synchronized
+  private fun onNoFixTimerElapsed(timeout: Duration) {
+    noFixJob = null
+    if (!preferences.locatorBoostedByActivity || gnssHasFix) return
+    val nextProbe = probeDelay
+    Timber.i(
+        "No GNSS fix within $timeout of boosting on foot (probably indoors); suspending the " +
+            "boost and trying again in $nextProbe"
+    )
+    preferences.locatorBoostedByActivity = false
+    onFootBoostSuspended = true
+    probeDelay = (probeDelay * 2).coerceAtMost(MAX_PROBE_DELAY)
+    probeJob?.cancel()
+    probeJob = scope.launch {
+      delay(nextProbe)
+      onProbeDue()
+    }
+  }
+
+  @Synchronized
+  private fun onProbeDue() {
+    probeJob = null
+    if (!onFootBoostSuspended) return
+    if (preferences.monitoring == MonitoringMode.Move || !hasPreciseLocation()) {
+      endOnFootSuspension()
+      return
+    }
+    Timber.i("Boosting locator on foot again to check for a GNSS fix")
+    onFootBoostSuspended = false
+    preferences.locatorBoostedByActivity = true
+    if (!gnssHasFix) armNoFixTimer(PROBE_TIMEOUT)
+  }
+
+  private fun cancelNoFixTimer() {
+    noFixJob?.cancel()
+    noFixJob = null
+  }
+
+  private fun endOnFootSuspension() {
+    onFootBoostSuspended = false
+    probeJob?.cancel()
+    probeJob = null
+    cancelNoFixTimer()
+    probeDelay = INITIAL_PROBE_DELAY
+  }
+
   private fun clearBoost() {
+    endOnFootSuspension()
     if (preferences.locatorBoostedByActivity) {
       Timber.i("Reverting on-foot locator boost")
       preferences.locatorBoostedByActivity = false
@@ -241,5 +348,20 @@ class ActivityMonitoringModeController(
   private fun cancelPendingEntry() {
     entryJob?.cancel()
     entryJob = null
+  }
+
+  companion object {
+    /** How long a new on-foot boost has to get a first fix, allowing for a cold start. */
+    val FIRST_FIX_TIMEOUT: Duration = 60.seconds
+
+    /** How long a lost fix may stay lost during an on-foot boost, e.g. under trees or in a lane. */
+    val FIX_LOST_TIMEOUT: Duration = 60.seconds
+
+    /** How long a probe has: the receiver was used recently, so outdoors a fix comes quickly. */
+    val PROBE_TIMEOUT: Duration = 30.seconds
+
+    /** Delay before the first probe after suspending; doubles after each failed probe. */
+    val INITIAL_PROBE_DELAY: Duration = 2.minutes
+    val MAX_PROBE_DELAY: Duration = 8.minutes
   }
 }

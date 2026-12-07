@@ -52,6 +52,7 @@ class ActivityMonitoringModeControllerTest {
   @Test
   fun `boost is cleared only after the revert delay`() = runTest {
     val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onGnssFixChanged(true) // outdoors, so the boost isn't suspended
 
     controller.onActivityChange(DetectedActivityChange.ON_FOOT)
     controller.onActivityChange(DetectedActivityChange.STILL)
@@ -69,6 +70,7 @@ class ActivityMonitoringModeControllerTest {
   @Test
   fun `renewed on-foot before the delay cancels the pending revert`() = runTest {
     val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onGnssFixChanged(true) // outdoors, so the boost isn't suspended
 
     controller.onActivityChange(DetectedActivityChange.ON_FOOT)
     controller.onActivityChange(DetectedActivityChange.STILL)
@@ -288,6 +290,171 @@ class ActivityMonitoringModeControllerTest {
   }
 
   @Test
+  fun `an on-foot boost with no GNSS fix is suspended after the first-fix timeout`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(FIRST_FIX_TIMEOUT_MS - 1000L)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+
+    advanceTimeBy(2000L)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
+  fun `an on-foot boost that gets a fix stays on`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(10_000L)
+    controller.onGnssFixChanged(true)
+    advanceTimeBy(60 * 60_000L)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
+  fun `a fix lost for longer than the timeout suspends the boost, a brief loss doesn't`() =
+      runTest {
+        val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+        controller.onGnssFixChanged(true)
+        controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+
+        controller.onGnssFixChanged(false)
+        advanceTimeBy(FIX_LOST_TIMEOUT_MS - 1000L)
+        controller.onGnssFixChanged(true)
+        advanceTimeBy(FIX_LOST_TIMEOUT_MS * 2)
+        runCurrent()
+        assertTrue(preferences.locatorBoostedByActivity)
+
+        controller.onGnssFixChanged(false)
+        advanceTimeBy(FIX_LOST_TIMEOUT_MS + 1000L)
+        runCurrent()
+        assertFalse(preferences.locatorBoostedByActivity)
+      }
+
+  @Test
+  fun `while suspended, on-foot detections don't re-boost`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(FIRST_FIX_TIMEOUT_MS + 1000L)
+    runCurrent()
+
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
+  fun `a probe re-boosts after a growing delay and resumes if it gets a fix`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(FIRST_FIX_TIMEOUT_MS + 1000L)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+
+    // First probe after the initial delay; it fails
+    advanceTimeBy(INITIAL_PROBE_DELAY_MS)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+    advanceTimeBy(PROBE_TIMEOUT_MS + 1000L)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+
+    // The next probe waits twice as long
+    advanceTimeBy(INITIAL_PROBE_DELAY_MS + 1000L)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+    advanceTimeBy(INITIAL_PROBE_DELAY_MS)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+
+    // Walked outside: this probe gets a fix, and the boost stays on
+    controller.onGnssFixChanged(true)
+    advanceTimeBy(60 * 60_000L)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
+  fun `probes keep going at the maximum delay`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(60 * 60_000L)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+
+    // Somewhere within the next maximum delay (plus a probe's timeout) a probe boosts again
+    var probed = false
+    repeat(((MAX_PROBE_DELAY_MS + PROBE_TIMEOUT_MS) / 1000L).toInt()) {
+      advanceTimeBy(1000L)
+      runCurrent()
+      probed = probed || preferences.locatorBoostedByActivity
+    }
+    assertTrue(probed)
+  }
+
+  @Test
+  fun `a fix from another app's GNSS use resumes a suspended boost at once`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(FIRST_FIX_TIMEOUT_MS + 1000L)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+
+    controller.onGnssFixChanged(true)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
+  fun `still ends the suspension, so the next walk boosts afresh`() = runTest {
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(FIRST_FIX_TIMEOUT_MS + 1000L)
+    runCurrent()
+
+    controller.onActivityChange(DetectedActivityChange.STILL)
+    // No probe while still
+    advanceTimeBy(MAX_PROBE_DELAY_MS * 2)
+    runCurrent()
+    assertFalse(preferences.locatorBoostedByActivity)
+
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
+  fun `the driving boost is never suspended for want of a fix`() = runTest {
+    preferences.boostLocatorWhileDriving = true
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
+    advanceTimeBy(60 * 60_000L)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByDriving)
+  }
+
+  @Test
+  fun `driving while suspended on foot boosts for driving and ends the suspension`() = runTest {
+    preferences.boostLocatorWhileDriving = true
+    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+    controller.onActivityChange(DetectedActivityChange.ON_FOOT)
+    advanceTimeBy(FIRST_FIX_TIMEOUT_MS + 1000L)
+    runCurrent()
+
+    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByDriving)
+    advanceTimeBy(MAX_PROBE_DELAY_MS * 2)
+    runCurrent()
+    assertTrue(preferences.locatorBoostedByDriving)
+    assertFalse(preferences.locatorBoostedByActivity)
+  }
+
+  @Test
   fun `detected activity maps to the OwnTracks motionactivities vocabulary`() {
     assertEquals(listOf("walking"), DetectedActivityChange.ON_FOOT.toMotionActivities())
     assertEquals(listOf("automotive"), DetectedActivityChange.IN_VEHICLE.toMotionActivities())
@@ -299,5 +466,15 @@ class ActivityMonitoringModeControllerTest {
     private const val ENTRY_DELAY_SECONDS = 30
     private const val BASE_INTERVAL = 60
     private const val BASE_DISPLACEMENT = 500
+    private val FIRST_FIX_TIMEOUT_MS =
+        ActivityMonitoringModeController.FIRST_FIX_TIMEOUT.inWholeMilliseconds
+    private val FIX_LOST_TIMEOUT_MS =
+        ActivityMonitoringModeController.FIX_LOST_TIMEOUT.inWholeMilliseconds
+    private val PROBE_TIMEOUT_MS =
+        ActivityMonitoringModeController.PROBE_TIMEOUT.inWholeMilliseconds
+    private val INITIAL_PROBE_DELAY_MS =
+        ActivityMonitoringModeController.INITIAL_PROBE_DELAY.inWholeMilliseconds
+    private val MAX_PROBE_DELAY_MS =
+        ActivityMonitoringModeController.MAX_PROBE_DELAY.inWholeMilliseconds
   }
 }

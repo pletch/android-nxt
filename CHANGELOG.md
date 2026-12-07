@@ -57,6 +57,7 @@ This release addresses a security advisory covering several intent-handling vuln
 - MQTT LWT messages now really contain `tst` and `created_at`, both set to when the connection was made. The 2.5.1 fix for this never took effect, as it changed a class that the app's will message wasn't built from (#1766)
 - The current-location dot on the map uses high accuracy while the map is open. Since Android 16 QPR1 the balanced power setting it used no longer includes GNSS, so the dot could be hundreds of metres out
 - Activity-triggered adaptive monitoring now notices when Play Services accepts the activity registration but never delivers anything: it logs a warning and registers again, with a growing delay between attempts
+- The on-foot locator boost is suspended when GNSS can't get a fix within a minute, as when walking around indoors, where the receiver otherwise runs at full power for nothing. It checks again after 2 minutes, then at growing intervals up to 8 minutes, and resumes at once if a fix becomes available, including from another app's GNSS use. A still transition ends the suspension
 - A message that MQTT failed to publish, typically because the connection had just dropped, was thrown away instead of being queued to send again once reconnected (#2294)
 
 

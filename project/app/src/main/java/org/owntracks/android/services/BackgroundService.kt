@@ -64,6 +64,7 @@ import org.owntracks.android.geocoding.GeocoderProvider
 import org.owntracks.android.location.ActivityRecognitionClient
 import org.owntracks.android.location.ActivityUpdateDeliveries
 import org.owntracks.android.location.ActivityUpdatesWatchdog
+import org.owntracks.android.location.GnssFixMonitor
 import org.owntracks.android.location.LatLng
 import org.owntracks.android.location.LocationAvailability
 import org.owntracks.android.location.LocationCallback
@@ -519,6 +520,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     }
     activityUpdatesRegistered = false
     activityUpdatesWatchdog.stop()
+    gnssFixMonitor.stop()
     speedIndicatesDriving = false
     consecutiveDrivingSpeedFixes = 0
     preferences.unregisterOnPreferenceChangedListener(this)
@@ -725,6 +727,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     scheduler.scheduleLocationPing()
     significantMotionSensor.setup()
     setupActivityRecognition()
+    startGnssFixMonitor()
     messageProcessor.initialize()
     serviceSetupComplete = true
   }
@@ -795,6 +798,23 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
         },
         onFailure = { activityUpdatesRegistered = false },
     )
+  }
+
+  // Tells the activity controller when GNSS has a fix, so the on-foot boost can be suspended
+  // indoors. Only listens to the receiver, so it's left registered for the service's lifetime.
+  private val gnssFixMonitor by lazy {
+    GnssFixMonitor(this, runThingsOnOtherThreads.getBackgroundLooper()) { hasFix ->
+      activityMonitoringModeController.onGnssFixChanged(hasFix)
+    }
+  }
+
+  private fun startGnssFixMonitor() {
+    if (
+        ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PERMISSION_GRANTED
+    ) {
+      gnssFixMonitor.start()
+    }
   }
 
   private fun notifyUserOfBackgroundLocationRestriction() {
