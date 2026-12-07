@@ -514,6 +514,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     // wake-up registration left in place to bring us back.
     locationProviderClient.removeLocationUpdates(locationWakeupPendingIntent(this))
     serviceSetupComplete = false
+    setUpInThisProcess = false
     significantMotionSensor.cancel()
     if (requirementsChecker.hasActivityRecognitionPermission()) {
       activityRecognitionClient.removeActivityUpdates()
@@ -730,6 +731,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     startGnssFixMonitor()
     messageProcessor.initialize()
     serviceSetupComplete = true
+    setUpInThisProcess = true
   }
 
   /**
@@ -1241,6 +1243,16 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
   }
 
   companion object {
+    /**
+     * Whether a service in this process has run setupAndStartService() and not been destroyed.
+     * [org.owntracks.android.support.receiver.LocationWakeupReceiver] reads it to skip starting a
+     * service that is already running: each start re-posts the notification, and one started from
+     * the background can lose while-in-use location access.
+     */
+    @Volatile
+    var setUpInThisProcess = false
+      private set
+
     const val BACKGROUND_LOCATION_RESTRICTION_NOTIFICATION_TAG = "backgroundRestrictionNotification"
 
     // NEW ACTIONS ALSO HAVE TO BE ADDED TO THE SERVICE INTENT FILTER

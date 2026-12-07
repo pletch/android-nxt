@@ -25,8 +25,9 @@ import timber.log.Timber
 class LocationWakeupReceiver : BroadcastReceiver(), ServiceStarter by ServiceStarter.Impl() {
   override fun onReceive(context: Context, intent: Intent) {
     // Delivered on the location interval for as long as the request is registered, so this is the
-    // hot path while the app is perfectly healthy: BackgroundService treats the action as a no-op
-    // once it has already set itself up in this process.
+    // hot path while the app is perfectly healthy. If the service is already running in this
+    // process there's nothing to revive, so don't start it again.
+    if (BackgroundService.setUpInThisProcess) return
     if (!startService(context, BackgroundService.INTENT_ACTION_LOCATION_WAKEUP)) {
       Timber.i("Could not start the service for a location wake-up; deferring it to WorkManager")
       EarlyEntryPoints.get(context.applicationContext, BaseApp.ApplicationEntrypoint::class.java)
