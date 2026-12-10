@@ -10,6 +10,7 @@ plugins {
   alias(libs.plugins.ktfmt)
   alias(libs.plugins.ksp)
   alias(libs.plugins.kotlin.plugin.serialization)
+  alias(libs.plugins.kotlin.plugin.compose)
 }
 
 apply<EspressoMetadataEmbeddingPlugin>()
@@ -127,6 +128,7 @@ android {
 
   buildFeatures {
     buildConfig = true
+    compose = true
     dataBinding = true
     viewBinding = true
     resValues = true
@@ -275,6 +277,11 @@ dependencies {
 
   implementation(libs.google.material)
 
+  // Compose
+  implementation(platform(libs.androidx.compose.bom))
+  implementation(libs.bundles.compose)
+  debugImplementation(libs.androidx.compose.ui.tooling)
+
   // Explicit dependency on conscrypt to give up-to-date TLS support on all devices
   implementation(libs.conscrypt)
 
@@ -313,6 +320,9 @@ dependencies {
   testImplementation(libs.okhttp.mockwebserver)
 
   androidTestImplementation(libs.bundles.androidx.test)
+  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
 
   // Hilt Android Testing
   androidTestImplementation(libs.hilt.android.testing)
