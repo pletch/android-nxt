@@ -114,7 +114,7 @@ constructor(
               } catch (_: java.lang.IllegalArgumentException) {
                 Timber.w(
                     "Trying to import wrong type of preference for ${it.name}. " +
-                        "Expected ${it.getter.returnType} but given ${configValue.javaClass}. Ignoring."
+                        "Expected ${it.getter.returnType} but given ${configValue.javaClass}. Ignoring.",
                 )
               }
             }
@@ -133,7 +133,7 @@ constructor(
               } catch (_: java.lang.IllegalArgumentException) {
                 Timber.w(
                     "Trying to import wrong type of preference for $key. " +
-                        "Expected ${property.getter.returnType} but given ${configValue.javaClass}. Ignoring."
+                        "Expected ${property.getter.returnType} but given ${configValue.javaClass}. Ignoring.",
                 )
               }
             }

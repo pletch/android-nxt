@@ -60,7 +60,7 @@ class ActivityUpdatesWatchdog(
       ) {
         Timber.w(
             "No activity updates received within $wait of registering; registering again. " +
-                "If this keeps happening, restarting the device may be needed"
+                "If this keeps happening, restarting the device may be needed",
         )
         reRegister()
         wait = (wait * 2).coerceAtMost(MAX_WAIT)

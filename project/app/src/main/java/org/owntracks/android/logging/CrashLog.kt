@@ -57,7 +57,7 @@ class CrashLog(private val directory: File) {
         |Stacktrace:
         |${throwable.stackTraceToString()}
         """
-                .trimMargin()
+                .trimMargin(),
         )
     prune()
   }
@@ -88,7 +88,7 @@ class CrashLog(private val directory: File) {
         |Stacktrace:
         |$traceText
         """
-                .trimMargin()
+                .trimMargin(),
         )
     prune()
   }

@@ -199,7 +199,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
               else "location stream starved throughout, deferral limit reached"
           Timber.w(
               "No driving confirmation for $DRIVING_BOOST_WATCHDOG_TIMEOUT ($reason); " +
-                  "reverting driving boost as a safety backstop"
+                  "reverting driving boost as a safety backstop",
           )
           revertDrivingBoost(clearAutomotiveActivity = true)
           return@launch
@@ -209,7 +209,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
         Timber.w(
             "No driving confirmation for $DRIVING_BOOST_WATCHDOG_TIMEOUT, but no location " +
                 "fixes arrived either (stream starved, e.g. Doze); deferring driving-boost " +
-                "revert ($starvedWatchdogDeferrals/$DRIVING_BOOST_MAX_STARVED_DEFERRALS)"
+                "revert ($starvedWatchdogDeferrals/$DRIVING_BOOST_MAX_STARVED_DEFERRALS)",
         )
       }
     }
@@ -280,7 +280,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       if (newInterval != currentDrivingIntervalSeconds) {
         Timber.d(
             "Driving speed ${"%.0f".format(speedKmh)} km/h; " +
-                "re-tuning interval ${currentDrivingIntervalSeconds}s -> ${newInterval}s"
+                "re-tuning interval ${currentDrivingIntervalSeconds}s -> ${newInterval}s",
         )
         currentDrivingIntervalSeconds = newInterval
         setupLocationRequest()
@@ -316,7 +316,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       Timber.i(
           "GPS speed ${"%.0f".format(speedKmh)} km/h indicates driving; engaging driving boost " +
               if (overridingOnFoot) "(overriding on-foot boost)"
-              else "(Activity Recognition reported no vehicle transition)"
+              else "(Activity Recognition reported no vehicle transition)",
       )
       speedIndicatesDriving = true
       currentDrivingIntervalSeconds =
@@ -329,7 +329,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       // cycling boost, leave that alone (AR owns it).
       if (preferences.locatorBoostedByDriving) {
         Timber.i(
-            "GPS speed ${"%.0f".format(speedKmh)} km/h indicates a stop; arming driving-boost revert"
+            "GPS speed ${"%.0f".format(speedKmh)} km/h indicates a stop; arming driving-boost revert",
         )
         // Clear the speed-engaged "automotive" so published motionactivities doesn't go stale: we
         // engaged driving from GPS speed because AR never saw us enter the vehicle, so AR will emit
@@ -399,18 +399,18 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     endpointStateRepo = entrypoint.endpointStateRepo()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       Timber.i(
-          "Permissions. ACCESS_BACKGROUND_LOCATION: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PERMISSION_GRANTED}"
+          "Permissions. ACCESS_BACKGROUND_LOCATION: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PERMISSION_GRANTED}",
       )
     }
     Timber.i(
-        "Permissions. ACCESS_COARSE_LOCATION: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)==PERMISSION_GRANTED}"
+        "Permissions. ACCESS_COARSE_LOCATION: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)==PERMISSION_GRANTED}",
     )
     Timber.i(
-        "Permissions. ACCESS_FINE_LOCATION: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)==PERMISSION_GRANTED}"
+        "Permissions. ACCESS_FINE_LOCATION: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)==PERMISSION_GRANTED}",
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       Timber.i(
-          "Permissions. POST_NOTIFICATIONS: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)==PERMISSION_GRANTED}"
+          "Permissions. POST_NOTIFICATIONS: ${ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)==PERMISSION_GRANTED}",
       )
     }
 
@@ -688,7 +688,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       }
     } else {
       Timber.d(
-          "no intent or action provided, setting up location request and scheduling location ping."
+          "no intent or action provided, setting up location request and scheduling location ping.",
       )
       hasBeenStartedExplicitly = true
       setupAndStartService()
@@ -762,7 +762,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     if (!requirementsChecker.hasActivityRecognitionPermission()) {
       if (preferences.autoMonitoringByActivity) {
         Timber.i(
-            "Activity-based adaptive monitoring is enabled but the ACTIVITY_RECOGNITION permission is not granted"
+            "Activity-based adaptive monitoring is enabled but the ACTIVITY_RECOGNITION permission is not granted",
         )
       }
       return
@@ -772,7 +772,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
         Timber.d("Activity transition updates already registered; skipping")
       } else {
         Timber.d(
-            "Activity-based adaptive monitoring enabled; requesting activity transition updates"
+            "Activity-based adaptive monitoring enabled; requesting activity transition updates",
         )
         requestActivityUpdates()
       }
@@ -849,7 +849,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
                     0,
                     activityLaunchIntent,
                     UPDATE_CURRENT_INTENT_FLAGS,
-                )
+                ),
             )
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
@@ -880,7 +880,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
               R.string.transitionEntering
             } else {
               R.string.transitionLeaving
-            }
+            },
         )
     val eventText = "$transitionText $location"
     val whenStr = formatDate(timestampInMs)
@@ -895,7 +895,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
                     whenStr.length + 1,
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )
-              }
+              },
           )
           Timber.v("groupedNotifications: ${activeNotifications.size}")
           val summary =
@@ -930,7 +930,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
                 System.currentTimeMillis().toInt() / 1000,
                 Intent(this, MapActivity::class.java),
                 UPDATE_CURRENT_INTENT_FLAGS,
-            )
+            ),
         )
         .setDeleteIntent(
             PendingIntent.getService(
@@ -939,7 +939,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
                 Intent(this, BackgroundService::class.java)
                     .setAction(INTENT_ACTION_CLEAR_NOTIFICATIONS),
                 UPDATE_CURRENT_INTENT_FLAGS,
-            )
+            ),
         )
         .build()
         .run {
@@ -1140,7 +1140,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
           .run(ongoingNotification::setTitle)
     } else {
       Timber.v(
-          "Ignoring reverse geocode for $latLng: $reverseGeocodedText, because my lastPublished location is ${lastLocation?.toLatLng()}"
+          "Ignoring reverse geocode for $latLng: $reverseGeocodedText, because my lastPublished location is ${lastLocation?.toLatLng()}",
       )
     }
   }
@@ -1200,7 +1200,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       // Handle significant motion sensor based on experimental feature toggle
       if (
           preferences.experimentalFeatures.contains(
-              Preferences.EXPERIMENTAL_FEATURE_REQUEST_LOCATION_ON_SIGNIFICANT_MOTION
+              Preferences.EXPERIMENTAL_FEATURE_REQUEST_LOCATION_ON_SIGNIFICANT_MOTION,
           )
       ) {
         Timber.d("Significant motion feature enabled, setting up sensor")
@@ -1364,7 +1364,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
                 lightIdle +
                 "isInteractive=${powerManager.isInteractive} " +
                 "isIgnoringBatteryOptimizations=" +
-                "${powerManager.isIgnoringBatteryOptimizations(applicationContext.packageName)}"
+                "${powerManager.isIgnoringBatteryOptimizations(applicationContext.packageName)}",
         )
       }
     }

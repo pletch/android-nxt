@@ -28,7 +28,7 @@ import timber.log.Timber
  *   updates
  */
 class GMSLocationProviderClient(
-    private val fusedLocationProviderClient: FusedLocationProviderClient
+    private val fusedLocationProviderClient: FusedLocationProviderClient,
 ) : LocationProviderClient() {
 
   private val callbackMap =
@@ -36,7 +36,7 @@ class GMSLocationProviderClient(
 
   @RequiresPermission(
       anyOf =
-          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
+          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"],
   )
   override fun singleHighAccuracyLocation(clientCallBack: LocationCallback, looper: Looper) {
     fusedLocationProviderClient
@@ -55,7 +55,7 @@ class GMSLocationProviderClient(
             clientCallBack.onLocationResult(LocationResult(location))
           } else {
             Timber.w(
-                "No location available for single high accuracy request. Device location disabled?"
+                "No location available for single high accuracy request. Device location disabled?",
             )
           }
         }
@@ -73,7 +73,7 @@ class GMSLocationProviderClient(
    */
   @RequiresPermission(
       anyOf =
-          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
+          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"],
   )
   override fun actuallyRequestLocationUpdates(
       locationRequest: LocationRequest,
@@ -82,7 +82,7 @@ class GMSLocationProviderClient(
   ) {
     Timber.d(
         "Requesting location updates priority=${locationRequest.priority}, " +
-            "interval=${locationRequest.interval} clientCallback=${clientCallBack.hashCode()}"
+            "interval=${locationRequest.interval} clientCallback=${clientCallBack.hashCode()}",
     )
     val gmsCallBack = GMSLocationCallback(clientCallBack)
     callbackMap[clientCallBack] = gmsCallBack
@@ -93,14 +93,14 @@ class GMSLocationProviderClient(
         .addOnCompleteListener {
           Timber.d(
               "GMS Background location update request completed: " +
-                  "Success=${it.isSuccessful} Cancelled=${it.isCanceled}"
+                  "Success=${it.isSuccessful} Cancelled=${it.isCanceled}",
           )
         }
   }
 
   @RequiresPermission(
       anyOf =
-          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
+          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"],
   )
   override fun requestLocationUpdates(
       locationRequest: LocationRequest,
@@ -113,7 +113,7 @@ class GMSLocationProviderClient(
         .addOnCompleteListener {
           Timber.d(
               "GMS wake-up location update request completed: " +
-                  "Success=${it.isSuccessful} Cancelled=${it.isCanceled}"
+                  "Success=${it.isSuccessful} Cancelled=${it.isCanceled}",
           )
         }
   }
@@ -137,7 +137,7 @@ class GMSLocationProviderClient(
 
   @RequiresPermission(
       anyOf =
-          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
+          ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"],
   )
   override fun getLastLocation(): Location? {
     return try {

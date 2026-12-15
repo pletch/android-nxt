@@ -224,7 +224,7 @@ class AdvancedFragment @Inject constructor() :
               Intent(ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = "package:${requireContext().packageName}".toUri()
                 flags = FLAG_ACTIVITY_NEW_TASK
-              }
+              },
           )
         }
         .setNegativeButton(android.R.string.cancel, null)

@@ -16,7 +16,7 @@ class MapViewModelStaleContactTest {
             nowSeconds = now,
             hideEnabled = false,
             thresholdDays = 2,
-        )
+        ),
     )
   }
 
@@ -28,7 +28,7 @@ class MapViewModelStaleContactTest {
             nowSeconds = now,
             hideEnabled = true,
             thresholdDays = 2,
-        )
+        ),
     )
   }
 
@@ -40,7 +40,7 @@ class MapViewModelStaleContactTest {
             nowSeconds = now,
             hideEnabled = true,
             thresholdDays = 2,
-        )
+        ),
     )
   }
 
@@ -52,7 +52,7 @@ class MapViewModelStaleContactTest {
             nowSeconds = now,
             hideEnabled = true,
             thresholdDays = 2,
-        )
+        ),
     )
     assertFalse(
         MapViewModel.isLocationStale(
@@ -60,7 +60,7 @@ class MapViewModelStaleContactTest {
             nowSeconds = now,
             hideEnabled = true,
             thresholdDays = 0,
-        )
+        ),
     )
   }
 }

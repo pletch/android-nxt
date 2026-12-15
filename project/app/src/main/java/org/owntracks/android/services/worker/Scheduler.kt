@@ -62,7 +62,7 @@ constructor(
             .build()
     Timber.d(
         "WorkManager queue task $PERIODIC_TASK_SEND_LOCATION_PING as ${pingWorkRequest.id} " +
-            "with interval ${preferences.ping} minutes (replaceExisting=$replaceExisting)"
+            "with interval ${preferences.ping} minutes (replaceExisting=$replaceExisting)",
     )
     workManager.enqueueUniquePeriodicWork(
         PERIODIC_TASK_SEND_LOCATION_PING,
@@ -86,7 +86,7 @@ constructor(
         .setInputData(
             Data.Builder()
                 .putIntArray(ActivityChangeWorker.INPUT_ACTIVITY_CHANGE_ORDINALS, ordinals)
-                .build()
+                .build(),
         )
         .build()
         .run {
@@ -168,7 +168,7 @@ constructor(
           )
         }
     Timber.i(
-        "Scheduled $PERIODIC_TASK_MQTT_CONNECTION_WATCHDOG every $CONNECTION_WATCHDOG_INTERVAL"
+        "Scheduled $PERIODIC_TASK_MQTT_CONNECTION_WATCHDOG every $CONNECTION_WATCHDOG_INTERVAL",
     )
   }
 

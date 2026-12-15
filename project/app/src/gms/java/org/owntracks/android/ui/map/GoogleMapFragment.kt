@@ -116,7 +116,7 @@ internal constructor(
             Configuration.UI_MODE_NIGHT_YES
     ) {
       googleMap?.setMapStyle(
-          MapStyleOptions.loadRawResourceStyle(requireContext(), R.raw.google_maps_night_theme)
+          MapStyleOptions.loadRawResourceStyle(requireContext(), R.raw.google_maps_night_theme),
       )
     }
   }
@@ -131,9 +131,9 @@ internal constructor(
                     convertBetweenStandardRotationAndBearing(this.rotation)
                   } else {
                     0f
-                  }
+                  },
               )
-              .build()
+              .build(),
       )
 
   override fun initMap() {
@@ -187,7 +187,7 @@ internal constructor(
                   convertGoogleZoomToStandardZoom(zoom.toDouble()),
                   convertBetweenStandardRotationAndBearing(bearing),
               )
-            }
+            },
         )
       }
 
@@ -220,7 +220,10 @@ internal constructor(
       markersOnMap
           .getOrPut(id) {
             addMarker(
-                    MarkerOptions().position(latLng.toGMSLatLng()).anchor(0.5f, 0.5f).visible(false)
+                    MarkerOptions()
+                        .position(latLng.toGMSLatLng())
+                        .anchor(0.5f, 0.5f)
+                        .visible(false),
                 )!!
                 .also { it.tag = id }
           }

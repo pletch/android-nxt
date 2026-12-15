@@ -84,11 +84,11 @@ abstract class PreferencesStore :
   abstract fun migrate()
 
   abstract fun registerOnSharedPreferenceChangeListener(
-      listener: SharedPreferences.OnSharedPreferenceChangeListener
+      listener: SharedPreferences.OnSharedPreferenceChangeListener,
   )
 
   abstract fun unregisterOnSharedPreferenceChangeListener(
-      listener: SharedPreferences.OnSharedPreferenceChangeListener
+      listener: SharedPreferences.OnSharedPreferenceChangeListener,
   )
 
   /**
@@ -127,7 +127,7 @@ abstract class PreferencesStore :
                 LocatorPriority.getByValue(getString(property.name, "") ?: "")
             else ->
                 throw UnsupportedPreferenceTypeException(
-                    "Trying to get property ${property.name} has type ${property.returnType}"
+                    "Trying to get property ${property.name} has type ${property.returnType}",
                 )
           }
               as T
@@ -232,7 +232,7 @@ abstract class PreferencesStore :
               ?: true.also { remove(property.name) }
       else ->
           throw UnsupportedPreferenceTypeException(
-              "Trying to set property ${property.name} has type ${property.returnType}"
+              "Trying to set property ${property.name} has type ${property.returnType}",
           )
     }
   }

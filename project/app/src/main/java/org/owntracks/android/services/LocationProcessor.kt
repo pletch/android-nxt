@@ -110,7 +110,7 @@ constructor(
           .also {
             if (!it) {
               Timber.d(
-                  "Location accuracy ${l.accuracy} is outside accuracy threshold of ${preferences.ignoreInaccurateLocations}"
+                  "Location accuracy ${l.accuracy} is outside accuracy threshold of ${preferences.ignoreInaccurateLocations}",
               )
             }
           }
@@ -194,7 +194,7 @@ constructor(
         Timber.w(
             "Withholding suspicious location jump: ${last.distanceTo(location).roundToInt()}m " +
                 "in ${"%.1f".format((location.time - last.time) / 1000.0)}s from $last to " +
-                "$location (awaiting corroboration)"
+                "$location (awaiting corroboration)",
         )
         val nowMs = SystemClock.elapsedRealtime()
         if (
@@ -226,7 +226,7 @@ constructor(
                 accuracyMetres = location.accuracy,
                 timestampMillis = location.time,
                 speedMetresPerSecond = location.speed,
-            )
+            ),
         )
     // Only the position is smoothed. The sensor-reported accuracy must survive untouched: the
     // ignoreInaccurateLocations gate, the waypoint-transition tolerance (geofenceRadius +
@@ -275,12 +275,12 @@ constructor(
                   preferences.discardNetworkLocationThresholdSeconds * 1000
       ) {
         Timber.d(
-            "Ignoring location from ${location.provider}, last was from ${lastLocation.provider} within ${preferences.discardNetworkLocationThresholdSeconds}s"
+            "Ignoring location from ${location.provider}, last was from ${lastLocation.provider} within ${preferences.discardNetworkLocationThresholdSeconds}s",
         )
         return Result.failure(
             Exception(
-                "Ignoring location from ${location.provider}, last was recent and high-accuracy"
-            )
+                "Ignoring location from ${location.provider}, last was recent and high-accuracy",
+            ),
         )
       }
     }
@@ -303,7 +303,7 @@ constructor(
     // observed consistently for transitionDebounceDwell before being committed, for the same
     // reason.
     Timber.d(
-        "Checking if location triggers waypoint transitions. waypoints: $loadedWaypoints, trigger=$trigger, fusedRegionDetection: ${preferences.fusedRegionDetection}, nativeGeofencingAvailable: $nativeGeofencingAvailable"
+        "Checking if location triggers waypoint transitions. waypoints: $loadedWaypoints, trigger=$trigger, fusedRegionDetection: ${preferences.fusedRegionDetection}, nativeGeofencingAvailable: $nativeGeofencingAvailable",
     )
     if (
         loadedWaypoints.isNotEmpty() &&
@@ -445,7 +445,7 @@ constructor(
   ) {
     if (!locationIsWithAccuracyThreshold(location)) {
       Timber.d(
-          "ignoring transition for $location, transition=$transition, trigger=$trigger: low accuracy"
+          "ignoring transition for $location, transition=$transition, trigger=$trigger: low accuracy",
       )
       return
     }
@@ -495,7 +495,7 @@ constructor(
           timestamp = TimeUnit.MILLISECONDS.toSeconds(triggeringLocation.time)
           waypointTimestamp = waypointModel.tst.epochSecond
           description = waypointModel.description
-        }
+        },
     )
   }
 
@@ -514,11 +514,11 @@ constructor(
                           radius = it.geofenceRadius
                           timestamp = it.tst.epochSecond
                         }
-                      }
+                      },
                   )
                 }
               }
-        }
+        },
     )
     publishResponseMessageIdlingResource.setIdleState(true)
   }
@@ -536,7 +536,7 @@ constructor(
                   appHibernation = deviceMetricsProvider.appHibernation
                   locationPermission = deviceMetricsProvider.locationPermission
                 }
-          }
+          },
       )
       publishResponseMessageIdlingResource.setIdleState(true)
     }

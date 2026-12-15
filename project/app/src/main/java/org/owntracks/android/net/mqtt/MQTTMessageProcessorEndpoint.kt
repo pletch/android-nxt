@@ -205,7 +205,7 @@ class MQTTMessageProcessorEndpoint(
                   Mqtt3Subscribe.builder()
                       .topicFilter(topic)
                       .qos(MqttQos.fromCode(config.subQos.value) ?: MqttQos.AT_LEAST_ONCE)
-                      .build()
+                      .build(),
               )
               .await(subscribeTimeout)
         }
@@ -224,7 +224,7 @@ class MQTTMessageProcessorEndpoint(
       MqttClientDisconnectedListener { context ->
         if (generation != currentClientGeneration) {
           Timber.d(
-              "Ignoring disconnected callback from a superseded MQTT client (source=${context.source})"
+              "Ignoring disconnected callback from a superseded MQTT client (source=${context.source})",
           )
           return@MqttClientDisconnectedListener
         }
@@ -320,7 +320,7 @@ class MQTTMessageProcessorEndpoint(
     val payload = publish.payloadAsBytes
     if (payload.isEmpty()) {
       onMessageReceived(
-          MessageClear().apply { this.topic = topic.replace(MessageCard.BASETOPIC_SUFFIX, "") }
+          MessageClear().apply { this.topic = topic.replace(MessageCard.BASETOPIC_SUFFIX, "") },
       )
     } else {
       try {
@@ -329,7 +329,7 @@ class MQTTMessageProcessorEndpoint(
               this.topic = topic
               this.retained = publish.isRetain
               this.qos = publish.qos.code
-            }
+            },
         )
       } catch (e: Parser.EncryptionException) {
         Timber.e("Unable to decrypt received message on $topic")

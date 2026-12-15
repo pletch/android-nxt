@@ -301,7 +301,7 @@ class ActivityMonitoringModeController(
     val nextProbe = probeDelay
     Timber.i(
         "No GNSS fix within $timeout of boosting on foot (probably indoors); suspending the " +
-            "boost and trying again in $nextProbe"
+            "boost and trying again in $nextProbe",
     )
     preferences.locatorBoostedByActivity = false
     onFootBoostSuspended = true

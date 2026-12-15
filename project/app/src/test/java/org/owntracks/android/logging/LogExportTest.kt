@@ -42,7 +42,7 @@ class LogExportTest {
   @Test
   fun `reported size matches the written payload for a typical buffer`() {
     assertSizeMatchesPayload(
-        (1..500).map { entry("Location result received: lat=39.7564529900493,long=-86.155795787") }
+        (1..500).map { entry("Location result received: lat=39.7564529900493,long=-86.155795787") },
     )
   }
 
@@ -64,7 +64,7 @@ class LogExportTest {
             entry("region entered: Café ☕"),
             entry("contact: 日本語のトラッカー"),
             entry("emoji in a tid: 🚗💨"),
-        )
+        ),
     )
   }
 

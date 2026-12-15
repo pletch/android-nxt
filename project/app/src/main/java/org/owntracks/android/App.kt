@@ -146,7 +146,7 @@ open class BaseApp :
               .detectNetwork()
               .penaltyFlashScreen()
               .penaltyDialog()
-              .build()
+              .build(),
       )
       StrictMode.setVmPolicy(
           StrictMode.VmPolicy.Builder()
@@ -154,7 +154,7 @@ open class BaseApp :
               .detectLeakedClosableObjects()
               .detectFileUriExposure()
               .penaltyLog()
-              .build()
+              .build(),
       )
     }
 
@@ -277,7 +277,7 @@ open class BaseApp :
                 Intent(this, LogViewerActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+            ),
         )
         .build()
         .run { notificationManager.notify(NOTIFICATION_TAG_CRASH, NOTIFICATION_ID_CRASH, this) }
@@ -378,14 +378,14 @@ open class BaseApp :
 
   override fun onTrimMemory(level: Int) {
     Timber.w(
-        "onTrimMemory notified ${getAvailableMemory().run { "isLowMemory: $lowMemory availMem: ${android.text.format.Formatter.formatShortFileSize(applicationContext,availMem)}, threshold: ${android.text.format.Formatter.formatShortFileSize(applicationContext,threshold)} totalMemory: ${android.text.format.Formatter.formatShortFileSize(applicationContext,totalMem)} " }}"
+        "onTrimMemory notified ${getAvailableMemory().run { "isLowMemory: $lowMemory availMem: ${android.text.format.Formatter.formatShortFileSize(applicationContext,availMem)}, threshold: ${android.text.format.Formatter.formatShortFileSize(applicationContext,threshold)} totalMemory: ${android.text.format.Formatter.formatShortFileSize(applicationContext,totalMem)} " }}",
     )
     super.onTrimMemory(level)
   }
 
   override fun onLowMemory() {
     Timber.w(
-        "onLowMemory notified ${getAvailableMemory().run { "isLowMemory: $lowMemory availMem: ${android.text.format.Formatter.formatShortFileSize(applicationContext,availMem)}, threshold: ${android.text.format.Formatter.formatShortFileSize(applicationContext,threshold)} totalMemory: ${android.text.format.Formatter.formatShortFileSize(applicationContext,totalMem)} " }}"
+        "onLowMemory notified ${getAvailableMemory().run { "isLowMemory: $lowMemory availMem: ${android.text.format.Formatter.formatShortFileSize(applicationContext,availMem)}, threshold: ${android.text.format.Formatter.formatShortFileSize(applicationContext,threshold)} totalMemory: ${android.text.format.Formatter.formatShortFileSize(applicationContext,totalMem)} " }}",
     )
     super.onLowMemory()
   }

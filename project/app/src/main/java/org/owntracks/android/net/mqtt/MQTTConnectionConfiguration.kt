@@ -75,7 +75,7 @@ data class MqttConnectionConfiguration(
               caKeyStore,
               tlsClientCertAlias,
               timeout.inWholeSeconds.toInt(),
-          )
+          ),
       )
     }
     if (ws) {
