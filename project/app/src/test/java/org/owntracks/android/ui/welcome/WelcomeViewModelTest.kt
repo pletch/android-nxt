@@ -21,6 +21,10 @@ internal class WelcomeViewModelTest {
 
     override fun hasBackgroundLocationPermission() = backgroundLocation
 
+    override fun hasPreciseLocationPermission() = true
+
+    override fun hasActivityRecognitionPermission() = true
+
     override fun isLocationServiceEnabled() = true
 
     override fun isPlayServicesCheckPassed() = true
