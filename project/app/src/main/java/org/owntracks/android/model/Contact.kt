@@ -23,8 +23,8 @@ class Contact(id: String) : BaseObservable() {
   val displayName: String
     get() = name?.ifEmpty { trackerId } ?: trackerId
 
-  // Set from a MessageCard
-  private var name: String? = null
+  /** The name on the contact's card, if they've sent one. */
+  var name: String? = null
     private set(value) {
       field = value
       notifyPropertyChanged(BR.displayName)
@@ -162,7 +162,12 @@ class Contact(id: String) : BaseObservable() {
     }
 
   fun geocodeLocation(geocoderProvider: GeocoderProvider, scope: CoroutineScope) {
-    latLng?.let { scope.launch { geocodedLocation = geocoderProvider.resolve(it) } }
+    latLng?.let { scope.launch { geocode(geocoderProvider) } }
+  }
+
+  /** Resolves [latLng] into [geocodedLocation], if there's a location to resolve. */
+  suspend fun geocode(geocoderProvider: GeocoderProvider) {
+    latLng?.let { geocodedLocation = geocoderProvider.resolve(it) }
   }
 
   override fun toString(): String {

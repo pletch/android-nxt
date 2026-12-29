@@ -3,7 +3,6 @@ package org.owntracks.android.ui
 import android.Manifest
 import androidx.test.filters.MediumTest
 import androidx.test.rule.GrantPermissionRule
-import com.adevinta.android.barista.assertion.BaristaVisibilityAssertions.assertContains
 import com.adevinta.android.barista.assertion.BaristaVisibilityAssertions.assertDisplayed
 import com.adevinta.android.barista.interaction.BaristaClickInteractions.clickBack
 import com.adevinta.android.barista.interaction.BaristaClickInteractions.clickOn
@@ -15,8 +14,10 @@ import org.owntracks.android.BuildConfig
 import org.owntracks.android.R
 import org.owntracks.android.testutils.TestWithAnActivity
 import org.owntracks.android.testutils.scrollToPreferenceWithText
+import org.owntracks.android.testutils.waitUntilTaggedTextContains
 import org.owntracks.android.testutils.writeToPreference
 import org.owntracks.android.ui.preferences.PreferencesActivity
+import org.owntracks.android.ui.preferences.editor.EditorTestTags
 
 /**
  * Instrumented tests for the opt-in activity-triggered adaptive monitoring settings.
@@ -57,9 +58,14 @@ class ActivityMonitoringPreferenceTests : TestWithAnActivity<PreferencesActivity
     clickBack()
     clickOn(R.string.configurationManagement)
 
-    assertContains(R.id.effectiveConfiguration, "\"autoMonitoringByActivity\": true")
-    assertContains(R.id.effectiveConfiguration, "\"activityOnFootLocatorInterval\": 18")
-    assertContains(R.id.effectiveConfiguration, "\"activityOnFootLocatorDisplacement\": 15")
-    assertContains(R.id.effectiveConfiguration, "\"activityRevertDelaySeconds\": 90")
+    listOf(
+            "\"autoMonitoringByActivity\": true",
+            "\"activityOnFootLocatorInterval\": 18",
+            "\"activityOnFootLocatorDisplacement\": 15",
+            "\"activityRevertDelaySeconds\": 90",
+        )
+        .forEach {
+          composeRule.waitUntilTaggedTextContains(EditorTestTags.EFFECTIVE_CONFIGURATION, it)
+        }
   }
 }

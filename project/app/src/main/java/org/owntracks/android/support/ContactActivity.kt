@@ -1,5 +1,7 @@
 package org.owntracks.android.support
 
+import org.owntracks.android.model.Contact
+
 /**
  * A coarse movement state inferred from a contact's reported velocity, used to badge map markers.
  * OwnTracks location messages don't carry an explicit activity, so this is derived from `vel`.
@@ -17,6 +19,13 @@ enum class ContactActivity {
     // the walking/driving split is a coarse on-foot-vs-vehicle heuristic, not a precise classifier.
     const val WALKING_MIN_KMH = 3
     const val DRIVING_MIN_KMH = 12
+
+    /**
+     * The badge for [contact]: their explicitly reported motion activity (e.g. iOS
+     * motionactivities, or our own Android emission) if usable, else inferred from velocity.
+     */
+    fun of(contact: Contact): ContactActivity =
+        fromMotionActivities(contact.motionActivities) ?: fromVelocity(contact.velocity)
 
     fun fromVelocity(velocityKmh: Int): ContactActivity =
         when {

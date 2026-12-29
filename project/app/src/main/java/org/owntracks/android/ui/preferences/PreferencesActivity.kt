@@ -41,20 +41,18 @@ open class PreferencesActivity :
             drawerProvider.attach(this, drawerLayout, navigationView)
           }
 
-          applyAppBarEdgeToEdgeInsets(drawerLayout, appbar.root, navigationView)
+          applyAppBarEdgeToEdgeInsets(drawerLayout, appbar.root)
         }
 
     supportFragmentManager.run {
       addOnBackStackChangedListener {
-        if (supportFragmentManager.fragments.isEmpty()) {
-          setToolbarTitle(title)
-        } else {
-          setToolbarTitle(
-              (supportFragmentManager.fragments[0] as PreferenceFragmentCompat)
-                  .preferenceScreen
-                  .title,
-          )
-        }
+        setToolbarTitle(
+            when (val screen = supportFragmentManager.fragments.firstOrNull()) {
+              is PreferenceFragmentCompat -> screen.preferenceScreen.title
+              is ComposePreferenceFragment -> screen.title
+              else -> title
+            },
+        )
       }
       beginTransaction().replace(R.id.content_frame, startFragment, null).commit()
       when (intent.getStringExtra(START_FRAGMENT_KEY)) {
@@ -93,7 +91,6 @@ open class PreferencesActivity :
 
   override fun onResume() {
     super.onResume()
-    drawerProvider.updateHighlight()
   }
 
   companion object {

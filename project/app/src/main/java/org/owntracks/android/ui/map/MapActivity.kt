@@ -303,7 +303,7 @@ class MapActivity :
               }
               .also { listener -> labels.forEach { it.withListener(listener) } }
 
-          applyAppBarEdgeToEdgeInsets(drawerLayout, appbar.root, navigationView)
+          applyAppBarEdgeToEdgeInsets(drawerLayout, appbar.root)
 
           ViewCompat.setOnApplyWindowInsetsListener(mapCoordinatorLayout) { _, windowInsets ->
             systemBarInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -736,7 +736,6 @@ class MapActivity :
     super.onResume()
     updateMonitoringModeMenu()
     viewModel.updateMyLocationStatus()
-    drawerProvider.updateHighlight()
 
     if (
         checkAndRequestNotificationPermissions() ==

@@ -77,6 +77,14 @@
     <string name="contactDetailsTopic">"Identifier"</string>
     <string name="contactDetailsTrackerId">"Tracker ID"</string>
     <string name="contactLocationUnknown">"No location is available"</string>
+    <string name="contactCardTitle">"Your info"</string>
+    <string name="contactCardDescription">"Your name and picture are shared with everyone who can see your location."</string>
+    <string name="contactCardName">"Name"</string>
+    <string name="contactCardChoosePicture">"Choose picture"</string>
+    <string name="contactCardRemovePicture">"Remove picture"</string>
+    <string name="contactCardPictureError">"That picture couldn't be used"</string>
+    <string name="contactCardPublish">"Publish"</string>
+    <string name="contactsListCurrentDevice">"This is you!"</string>
     <string name="contactsListPlaceholder">"No contacts found"</string>
     <string name="copyText">"Copy"</string>
     <string name="currentLocationButtonLabel">"Current location"</string>
@@ -90,7 +98,6 @@ To allow this, please enable Location in the device settings."</string>
     <string name="deviceLocationDisabledDialogPositiveButtonLabel">"Location Settings"</string>
     <string name="deviceLocationDisabledDialogTitle">"Device location disabled"</string>
     <string name="DISCONNECTED">"Disconnected"</string>
-    <string name="divider">"Divider"</string>
     <string name="done_heading">"Done"</string>
     <string name="enjoy_description">"Select preferences from the menu (or use the link below) and configure OwnTracks for your server before using it"</string>
     <string name="ERROR">"Error"</string>
@@ -381,11 +388,12 @@ To allow this, please enable Location in the device settings."</string>
     <string name="save">"Save"</string>
     <string name="select">"Select"</string>
     <string name="shareContactBody">"%1$s last location: %2$s (%3$s) at %4$s"</string>
+    <string name="statusJustNow">"Just now"</string>
+    <string name="statusSectionPermissions">"Permissions"</string>
     <string name="status_background_service_started_hint">"Background service started"</string>
     <string name="status_battery_optimization_whitelisted_hint">"Battery optimization whitelisted"</string>
     <string name="status_endpoint_queue_hint">"Endpoint queue"</string>
     <string name="status_endpoint_state_hint">"Endpoint state"</string>
-    <string name="status_endpoint_state_message_hint">"Endpoint state message"</string>
     <string name="statusEndpointStateMessageAuthenticationFailed">"Authentication failed"</string>
     <string name="statusEndpointStateMessageClientTimeout">"Client timeout"</string>
     <string name="statusEndpointStateMessageConnectionLost">"Connection lost: %s"</string>
