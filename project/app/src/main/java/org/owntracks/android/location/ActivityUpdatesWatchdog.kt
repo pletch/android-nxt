@@ -36,8 +36,8 @@ object ActivityUpdateDeliveries {
  * stops at the first delivery.
  *
  * It also notices when updates stop after working for a while, which a first-delivery check can't
- * see: when GPS speed shows a drive that Activity Recognition hasn't reported, see
- * [onVehicleMissed].
+ * see: when a backup (GPS speed, the step counter) catches an activity that Activity Recognition
+ * hasn't reported, see [onActivityMissed].
  *
  * @param deliveries changes whenever an activity broadcast is received
  * @param reRegister drops the current registration and requests a new one
@@ -77,26 +77,28 @@ class ActivityUpdatesWatchdog(
   }
 
   /**
-   * GPS speed shows a drive that Activity Recognition hasn't reported. A working AR reports
-   * something within a few minutes of driving (entering the vehicle, at the least), so if nothing
-   * at all is delivered within [MISSED_VEHICLE_GRACE], registers again: Play Services can go silent
-   * after days of working, until a re-registration or a reboot. Waiting first, rather than
-   * registering again at once, avoids resetting a working transition detector just as it is about
-   * to report the drive. Does this at most once per [MISSED_VEHICLE_COOLDOWN], since a
+   * A backup (GPS speed, the step counter) caught an activity, e.g. a drive or a walk, that
+   * Activity Recognition hasn't reported. A working AR reports something within a few minutes of
+   * it, so if nothing at all is delivered within [MISSED_ACTIVITY_GRACE], registers again: Play
+   * Services can go silent after days of working, until a re-registration or a reboot. Waiting
+   * first, rather than registering again at once, avoids resetting a working transition detector
+   * just as it is about to report. Does this at most once per [MISSED_ACTIVITY_COOLDOWN], since a
    * re-registration that doesn't help won't help any better a few minutes later.
+   *
+   * @param activity what was caught, for the log, e.g. "Driving"
    */
-  fun onVehicleMissed() {
+  fun onActivityMissed(activity: String) {
     if (missedVehicleJob?.isActive == true || cooldownJob?.isActive == true) return
     val deliveriesBefore = deliveries.value
     missedVehicleJob = scope.launch {
       val delivered =
-          withTimeoutOrNull(MISSED_VEHICLE_GRACE) { deliveries.first { it != deliveriesBefore } }
+          withTimeoutOrNull(MISSED_ACTIVITY_GRACE) { deliveries.first { it != deliveriesBefore } }
       if (delivered != null) return@launch
       Timber.w(
-          "Driving for $MISSED_VEHICLE_GRACE with no activity updates at all; registering " +
+          "$activity for $MISSED_ACTIVITY_GRACE with no activity updates at all; registering " +
               "again. If this keeps happening, restarting the device may be needed",
       )
-      cooldownJob = scope.launch { delay(MISSED_VEHICLE_COOLDOWN) }
+      cooldownJob = scope.launch { delay(MISSED_ACTIVITY_COOLDOWN) }
       reRegister()
     }
   }
@@ -111,7 +113,7 @@ class ActivityUpdatesWatchdog(
   companion object {
     val INITIAL_WAIT: Duration = 5.minutes
     val MAX_WAIT: Duration = 1.hours
-    val MISSED_VEHICLE_GRACE: Duration = 5.minutes
-    val MISSED_VEHICLE_COOLDOWN: Duration = 1.hours
+    val MISSED_ACTIVITY_GRACE: Duration = 5.minutes
+    val MISSED_ACTIVITY_COOLDOWN: Duration = 1.hours
   }
 }

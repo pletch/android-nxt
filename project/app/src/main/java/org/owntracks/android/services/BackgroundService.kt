@@ -359,7 +359,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       // AR missed the drive; if it has gone silent altogether, registering again may revive it.
       // Not when overriding an on-foot boost: AR set that, so it is delivering.
       if (!overridingOnFoot && activityUpdatesRegistered) {
-        activityUpdatesWatchdog.onVehicleMissed()
+        activityUpdatesWatchdog.onActivityMissed("Driving")
       }
     } else if (
         speedIndicatesDriving &&
@@ -579,6 +579,8 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     }
     activityUpdatesRegistered = false
     activityUpdatesWatchdog.stop()
+    stepBackupMotionTrigger.disarm()
+    stepWalkingBackup.stop()
     gnssFixMonitor.stop()
     speedIndicatesDriving = false
     consecutiveDrivingSpeedFixes = 0
@@ -827,6 +829,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       return
     }
     if (preferences.autoMonitoringByActivity) {
+      stepBackupMotionTrigger.arm()
       if (activityUpdatesRegistered) {
         Timber.d("Activity transition updates already registered; skipping")
       } else {
@@ -837,6 +840,8 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       }
     } else {
       activityUpdatesWatchdog.stop()
+      stepBackupMotionTrigger.disarm()
+      stepWalkingBackup.stop()
       if (activityUpdatesRegistered) {
         activityRecognitionClient.removeActivityUpdates()
         activityUpdatesRegistered = false
@@ -859,6 +864,39 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
         },
         onFailure = { activityUpdatesRegistered = false },
     )
+  }
+
+  // Backs up Activity Recognition's walking detection with the step counter.
+  private val stepWalkingBackup by lazy {
+    StepWalkingBackup(
+        lifecycleScope,
+        AndroidStepSource(this),
+        isBoosted = { preferences.locatorBoostedByActivity || preferences.locatorBoostedByDriving },
+        isOnFootBoosted = { preferences.locatorBoostedByActivity },
+        keepAwake = (getSystemService(POWER_SERVICE) as PowerManager).stepBackupKeepAwake(),
+        onWalking = {
+          if (preferences.autoMonitoringByActivity) {
+            locationRepo.currentMotionActivities =
+                DetectedActivityChange.ON_FOOT.toMotionActivities()
+            activityMonitoringModeController.onActivityChange(DetectedActivityChange.ON_FOOT)
+            // AR missed the walk; if it has gone silent altogether, registering again may revive
+            // it.
+            if (activityUpdatesRegistered) activityUpdatesWatchdog.onActivityMissed("Walking")
+          }
+        },
+        onStopped = {
+          // Only end the boost this started; a drive may have taken over since.
+          if (preferences.locatorBoostedByActivity) {
+            locationRepo.currentMotionActivities = DetectedActivityChange.STILL.toMotionActivities()
+            activityMonitoringModeController.onActivityChange(DetectedActivityChange.STILL)
+          }
+        },
+    )
+  }
+
+  // Wakes the step-counter backup when the phone starts moving.
+  private val stepBackupMotionTrigger by lazy {
+    SignificantMotionTrigger(this) { stepWalkingBackup.onMotion() }
   }
 
   // Tells the activity controller when GNSS has a fix, so the on-foot boost can be suspended

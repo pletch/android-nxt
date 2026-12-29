@@ -83,44 +83,44 @@ class ActivityUpdatesWatchdogTest {
   }
 
   @Test
-  fun `a missed drive with no delivery during the grace period re-registers`() = runTest {
-    watchdog().onVehicleMissed()
-    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_VEHICLE_GRACE - 1.seconds)
+  fun `a missed activity with no delivery during the grace period re-registers`() = runTest {
+    watchdog().onActivityMissed("Driving")
+    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_ACTIVITY_GRACE - 1.seconds)
     assertEquals(0, reRegistrations)
     advanceTimeBy(2.seconds)
     assertEquals(1, reRegistrations)
   }
 
   @Test
-  fun `a missed drive that AR then reports does not re-register`() = runTest {
-    watchdog().onVehicleMissed()
-    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_VEHICLE_GRACE - 1.seconds)
+  fun `a missed activity that AR then reports does not re-register`() = runTest {
+    watchdog().onActivityMissed("Driving")
+    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_ACTIVITY_GRACE - 1.seconds)
     deliveries.value++
     advanceTimeBy(24.hours)
     assertEquals(0, reRegistrations)
   }
 
   @Test
-  fun `missed drives re-register at most once per cooldown`() = runTest {
+  fun `missed activities re-register at most once per cooldown`() = runTest {
     val watchdog = watchdog()
-    watchdog.onVehicleMissed()
-    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_VEHICLE_GRACE + 1.seconds)
+    watchdog.onActivityMissed("Driving")
+    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_ACTIVITY_GRACE + 1.seconds)
     assertEquals(1, reRegistrations)
     // Another drive soon after, still silent: within the cooldown, so nothing.
-    watchdog.onVehicleMissed()
-    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_VEHICLE_GRACE + 1.seconds)
+    watchdog.onActivityMissed("Driving")
+    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_ACTIVITY_GRACE + 1.seconds)
     assertEquals(1, reRegistrations)
     // After the cooldown, a missed drive re-registers again.
-    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_VEHICLE_COOLDOWN)
-    watchdog.onVehicleMissed()
-    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_VEHICLE_GRACE + 1.seconds)
+    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_ACTIVITY_COOLDOWN)
+    watchdog.onActivityMissed("Driving")
+    advanceTimeBy(ActivityUpdatesWatchdog.MISSED_ACTIVITY_GRACE + 1.seconds)
     assertEquals(2, reRegistrations)
   }
 
   @Test
-  fun `stopping cancels a pending missed-drive re-registration`() = runTest {
+  fun `stopping cancels a pending missed-activity re-registration`() = runTest {
     val watchdog = watchdog()
-    watchdog.onVehicleMissed()
+    watchdog.onActivityMissed("Driving")
     runCurrent()
     watchdog.stop()
     advanceTimeBy(24.hours)
