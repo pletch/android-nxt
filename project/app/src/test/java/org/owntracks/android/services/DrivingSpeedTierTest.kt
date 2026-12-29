@@ -1,6 +1,8 @@
 package org.owntracks.android.services
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DrivingSpeedTierTest {
@@ -41,5 +43,34 @@ class DrivingSpeedTierTest {
   @Test
   fun `mps converts to kmh`() {
     assertEquals(36f, DrivingSpeedTier.mpsToKmh(10f), 0.001f)
+  }
+
+  // 2026-12-28 23:12:30 -> 23:13:24: 553 m in 54 s at 7 m / 10 m accuracy; both fixes reported
+  // under 36 km/h, but the average (less both accuracies) is about 36 km/h.
+  @Test
+  fun `average speed between slow-reading drive fixes clears the threshold`() {
+    val kmh = DrivingSpeedTier.derivedSpeedKmh(553f, 10f, 7f, 54.0)!!
+    assertEquals(35.7f, kmh, 0.1f)
+    assertTrue(kmh >= DrivingSpeedTier.DERIVED_SPEED_ENTER_KMH)
+  }
+
+  @Test
+  fun `average speed discounts both fixes' accuracy`() {
+    // A 100 m jump between two 50 m-accuracy (wifi) positions proves no movement at all.
+    assertEquals(0f, DrivingSpeedTier.derivedSpeedKmh(100f, 50f, 50f, 60.0)!!, 0f)
+  }
+
+  @Test
+  fun `running pace stays under the average-speed threshold`() {
+    // 15 km/h for a minute is 250 m.
+    val kmh = DrivingSpeedTier.derivedSpeedKmh(250f, 5f, 5f, 60.0)!!
+    assertTrue(kmh < DrivingSpeedTier.DERIVED_SPEED_ENTER_KMH)
+  }
+
+  @Test
+  fun `average speed is not trusted across too short or too long a gap`() {
+    assertNull(DrivingSpeedTier.derivedSpeedKmh(200f, 5f, 5f, 5.0))
+    // e.g. the first fix of a drive, hours after the last one at home
+    assertNull(DrivingSpeedTier.derivedSpeedKmh(502f, 7f, 11f, 64_010.0))
   }
 }

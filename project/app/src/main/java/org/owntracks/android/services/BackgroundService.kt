@@ -152,6 +152,10 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
   // nothing at all"; see armDrivingBoostWatchdog.
   private var lastDefaultStreamFixElapsedRealtime = 0L
 
+  // The previous fix on the continuous DEFAULT stream, for the average speed between consecutive
+  // unboosted fixes (see DrivingSpeedTier.derivedSpeedKmh).
+  private var previousDefaultStreamFix: Location? = null
+
   // Consecutive times the watchdog fired but deferred because the location stream was starved.
   // Bounds the deferral so a permanently dead stream still reverts eventually.
   private var starvedWatchdogDeferrals = 0
@@ -266,15 +270,37 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
    *    single vehicular-speed fix engages; to override an on-foot/cycling boost AR established it
    *    takes sustained speed (DRIVING_OVERRIDE_CONFIRMATION_FIXES), and because a boost is already
    *    active the controller switches profiles immediately — no entry dwell, no baseline dip.
+   *
+   *    With no boost active, the average speed since the previous fix also counts
+   *    ([DrivingSpeedTier.derivedSpeedKmh]): unboosted fixes are about a minute apart and their
+   *    instantaneous speed often reads low on slow streets, which could hold off the boost for
+   *    minutes at the start of a drive.
    */
   private fun onDrivingLocationForTuning(location: Location) {
-    // Before the hasSpeed gate: a fix with no speed still proves the stream is delivering, which
-    // is all the watchdog's starvation check needs to know.
+    // Before the speed gate: a fix with no speed still proves the stream is delivering, which is
+    // all the watchdog's starvation check needs to know.
     lastDefaultStreamFixElapsedRealtime = SystemClock.elapsedRealtime()
-    if (!location.hasSpeed()) return
-    val speedKmh = DrivingSpeedTier.mpsToKmh(location.speed)
+    val previousFix = previousDefaultStreamFix
+    previousDefaultStreamFix = location
 
-    if (preferences.locatorBoostedByDriving) {
+    val reportedSpeedKmh =
+        if (location.hasSpeed()) DrivingSpeedTier.mpsToKmh(location.speed) else null
+    val averageSpeedKmh =
+        if (
+            previousFix != null &&
+                !preferences.locatorBoostedByActivity &&
+                !preferences.locatorBoostedByDriving
+        ) {
+          averageSpeedKmhBetween(previousFix, location)
+        } else {
+          null
+        }
+    if (reportedSpeedKmh == null && averageSpeedKmh == null) return
+    // The tuning and exit checks below go by the fix's own speed; a fix without one counts as 0
+    // there, which only matters when averageSpeedKmh is set, i.e. while unboosted.
+    val speedKmh = reportedSpeedKmh ?: 0f
+
+    if (preferences.locatorBoostedByDriving && reportedSpeedKmh != null) {
       val newInterval =
           DrivingSpeedTier.intervalSecondsForSpeed(speedKmh, currentDrivingIntervalSeconds)
       if (newInterval != currentDrivingIntervalSeconds) {
@@ -296,7 +322,9 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       return
     }
 
-    if (speedKmh >= DrivingSpeedTier.DRIVING_ENTER_KMH) {
+    val averageIndicatesDriving =
+        averageSpeedKmh != null && averageSpeedKmh >= DrivingSpeedTier.DERIVED_SPEED_ENTER_KMH
+    if (speedKmh >= DrivingSpeedTier.DRIVING_ENTER_KMH || averageIndicatesDriving) {
       consecutiveDrivingSpeedFixes++
     } else {
       consecutiveDrivingSpeedFixes = 0
@@ -313,17 +341,31 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
 
     if (!speedIndicatesDriving && mayEngageDriving) {
       val overridingOnFoot = preferences.locatorBoostedByActivity
+      val speedDescription =
+          if (speedKmh >= DrivingSpeedTier.DRIVING_ENTER_KMH) "GPS speed"
+          else "Average speed since the last fix"
+      val engageSpeedKmh = maxOf(speedKmh, averageSpeedKmh ?: 0f)
       Timber.i(
-          "GPS speed ${"%.0f".format(speedKmh)} km/h indicates driving; engaging driving boost " +
+          "$speedDescription ${"%.0f".format(engageSpeedKmh)} km/h indicates driving; " +
+              "engaging driving boost " +
               if (overridingOnFoot) "(overriding on-foot boost)"
               else "(Activity Recognition reported no vehicle transition)",
       )
       speedIndicatesDriving = true
       currentDrivingIntervalSeconds =
-          DrivingSpeedTier.intervalSecondsForSpeed(speedKmh, currentDrivingIntervalSeconds)
+          DrivingSpeedTier.intervalSecondsForSpeed(engageSpeedKmh, currentDrivingIntervalSeconds)
       locationRepo.currentMotionActivities = DetectedActivityChange.IN_VEHICLE.toMotionActivities()
       activityMonitoringModeController.onVehicleSpeedDetected()
-    } else if (speedIndicatesDriving && speedKmh < DrivingSpeedTier.DRIVING_EXIT_KMH) {
+      // AR missed the drive; if it has gone silent altogether, registering again may revive it.
+      // Not when overriding an on-foot boost: AR set that, so it is delivering.
+      if (!overridingOnFoot && activityUpdatesRegistered) {
+        activityUpdatesWatchdog.onVehicleMissed()
+      }
+    } else if (
+        speedIndicatesDriving &&
+            reportedSpeedKmh != null &&
+            reportedSpeedKmh < DrivingSpeedTier.DRIVING_EXIT_KMH
+    ) {
       speedIndicatesDriving = false
       // Only revert the boost we engaged from speed; if AR has since switched us to an on-foot /
       // cycling boost, leave that alone (AR owns it).
@@ -339,6 +381,22 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
         activityMonitoringModeController.onActivityChange(DetectedActivityChange.STILL)
       }
     }
+  }
+
+  /**
+   * The average speed between two consecutive DEFAULT-stream fixes, or null if either lacks an
+   * accuracy or the gap between them can't be trusted (see [DrivingSpeedTier.derivedSpeedKmh]).
+   */
+  private fun averageSpeedKmhBetween(previous: Location, current: Location): Float? {
+    if (!previous.hasAccuracy() || !current.hasAccuracy()) return null
+    val elapsedSeconds =
+        (current.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0
+    return DrivingSpeedTier.derivedSpeedKmh(
+        previous.distanceTo(current),
+        current.accuracy,
+        previous.accuracy,
+        elapsedSeconds,
+    )
   }
 
   private val ongoingNotification by lazy { OngoingNotification(this, preferences.monitoring) }
@@ -524,6 +582,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
     gnssFixMonitor.stop()
     speedIndicatesDriving = false
     consecutiveDrivingSpeedFixes = 0
+    previousDefaultStreamFix = null
     preferences.unregisterOnPreferenceChangedListener(this)
     messageProcessor.stopSendingMessages()
     super.onDestroy()

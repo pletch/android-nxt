@@ -5,6 +5,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -34,6 +35,10 @@ object ActivityUpdateDeliveries {
  * that is sitting still. This logs a warning and registers again, backing off between attempts, and
  * stops at the first delivery.
  *
+ * It also notices when updates stop after working for a while, which a first-delivery check can't
+ * see: when GPS speed shows a drive that Activity Recognition hasn't reported, see
+ * [onVehicleMissed].
+ *
  * @param deliveries changes whenever an activity broadcast is received
  * @param reRegister drops the current registration and requests a new one
  */
@@ -43,6 +48,8 @@ class ActivityUpdatesWatchdog(
     private val reRegister: () -> Unit,
 ) {
   private var job: Job? = null
+  private var missedVehicleJob: Job? = null
+  private var cooldownJob: Job? = null
 
   /**
    * Starts waiting for the first delivery. Does nothing if already waiting, so that the successful
@@ -69,13 +76,42 @@ class ActivityUpdatesWatchdog(
     }
   }
 
+  /**
+   * GPS speed shows a drive that Activity Recognition hasn't reported. A working AR reports
+   * something within a few minutes of driving (entering the vehicle, at the least), so if nothing
+   * at all is delivered within [MISSED_VEHICLE_GRACE], registers again: Play Services can go silent
+   * after days of working, until a re-registration or a reboot. Waiting first, rather than
+   * registering again at once, avoids resetting a working transition detector just as it is about
+   * to report the drive. Does this at most once per [MISSED_VEHICLE_COOLDOWN], since a
+   * re-registration that doesn't help won't help any better a few minutes later.
+   */
+  fun onVehicleMissed() {
+    if (missedVehicleJob?.isActive == true || cooldownJob?.isActive == true) return
+    val deliveriesBefore = deliveries.value
+    missedVehicleJob = scope.launch {
+      val delivered =
+          withTimeoutOrNull(MISSED_VEHICLE_GRACE) { deliveries.first { it != deliveriesBefore } }
+      if (delivered != null) return@launch
+      Timber.w(
+          "Driving for $MISSED_VEHICLE_GRACE with no activity updates at all; registering " +
+              "again. If this keeps happening, restarting the device may be needed",
+      )
+      cooldownJob = scope.launch { delay(MISSED_VEHICLE_COOLDOWN) }
+      reRegister()
+    }
+  }
+
   fun stop() {
     job?.cancel()
     job = null
+    missedVehicleJob?.cancel()
+    missedVehicleJob = null
   }
 
   companion object {
     val INITIAL_WAIT: Duration = 5.minutes
     val MAX_WAIT: Duration = 1.hours
+    val MISSED_VEHICLE_GRACE: Duration = 5.minutes
+    val MISSED_VEHICLE_COOLDOWN: Duration = 1.hours
   }
 }

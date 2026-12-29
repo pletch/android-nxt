@@ -42,6 +42,44 @@ object DrivingSpeedTier {
    */
   const val DRIVING_OVERRIDE_CONFIRMATION_FIXES = 2
 
+  /**
+   * Average-speed threshold for engaging the driving boost from the distance between two
+   * consecutive unboosted fixes (see [derivedSpeedKmh]). Unboosted fixes come about a minute apart
+   * and their instantaneous speed often reads low on slow neighborhood streets, so a drive could go
+   * minutes without one fix reaching [DRIVING_ENTER_KMH]. The average is a conservative lower bound
+   * (straight-line distance, less both fixes' accuracy, over a minute), so it can use a lower
+   * threshold that is still above sustained running speed.
+   */
+  const val DERIVED_SPEED_ENTER_KMH = 30f
+
+  /** Shortest gap between fixes worth averaging over; shorter gaps are dominated by fix noise. */
+  const val DERIVED_SPEED_MIN_SECONDS = 15.0
+
+  /**
+   * Longest gap between fixes worth averaging over; past this the previous fix is from before the
+   * trip (e.g. parked at home for hours) and says nothing about current speed.
+   */
+  const val DERIVED_SPEED_MAX_SECONDS = 150.0
+
+  /**
+   * Average speed in km/h between two fixes [distanceMetres] apart and [elapsedSeconds] apart,
+   * discounting the distance by both fixes' accuracy radii so a jump between imprecise (e.g. wifi)
+   * positions isn't read as movement. Returns null when the gap is outside
+   * [DERIVED_SPEED_MIN_SECONDS]..[DERIVED_SPEED_MAX_SECONDS], so it can't be trusted.
+   */
+  fun derivedSpeedKmh(
+      distanceMetres: Float,
+      accuracyMetres: Float,
+      previousAccuracyMetres: Float,
+      elapsedSeconds: Double,
+  ): Float? {
+    if (elapsedSeconds < DERIVED_SPEED_MIN_SECONDS || elapsedSeconds > DERIVED_SPEED_MAX_SECONDS) {
+      return null
+    }
+    val certainMetres = (distanceMetres - accuracyMetres - previousAccuracyMetres).coerceAtLeast(0f)
+    return mpsToKmh((certainMetres / elapsedSeconds).toFloat())
+  }
+
   /** The interval the boost starts at before any speed is observed. */
   val DEFAULT_INTERVAL_SECONDS = BANDS.last().second
 
