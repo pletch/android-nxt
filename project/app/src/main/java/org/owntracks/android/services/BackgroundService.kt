@@ -410,8 +410,24 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
           intent.action?.run(powerStateLogger::logPowerState)
+          if (intent.action == PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED) onDeviceIdleChanged()
         }
       }
+
+  // Entering deep Doze means Android has judged the phone stationary: a safe moment for the daily
+  // activity re-registration (see ActivityUpdatesWatchdog.onDeviceStill).
+  private fun onDeviceIdleChanged() {
+    val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+    if (
+        powerManager.isDeviceIdleMode &&
+            preferences.autoMonitoringByActivity &&
+            activityUpdatesRegistered &&
+            !preferences.locatorBoostedByActivity &&
+            !preferences.locatorBoostedByDriving
+    ) {
+      activityUpdatesWatchdog.onDeviceStill()
+    }
+  }
 
   // Significant motion sensor for triggering location requests when device movement is detected
   private lateinit var significantMotionSensor: SignificantMotionSensor
@@ -424,17 +440,22 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
   // updates, which resets its transition detector and can drop transitions entirely.
   private var activityUpdatesRegistered = false
 
-  // Registers again if Play Services accepts the registration but then never delivers anything.
+  // Registers again if Play Services accepts the registration but then never delivers anything,
+  // stops delivering, or the registration is a day old and the phone is still.
   private val activityUpdatesWatchdog by lazy {
-    ActivityUpdatesWatchdog(lifecycleScope, ActivityUpdateDeliveries.count) {
-      if (
-          preferences.autoMonitoringByActivity &&
-              requirementsChecker.hasActivityRecognitionPermission()
-      ) {
-        activityRecognitionClient.removeActivityUpdates()
-        requestActivityUpdates()
-      }
-    }
+    ActivityUpdatesWatchdog(
+        lifecycleScope,
+        ActivityUpdateDeliveries.count,
+        reRegister = {
+          if (
+              preferences.autoMonitoringByActivity &&
+                  requirementsChecker.hasActivityRecognitionPermission()
+          ) {
+            activityRecognitionClient.removeActivityUpdates()
+            requestActivityUpdates()
+          }
+        },
+    )
   }
 
   // Whether this process has run setupAndStartService(). Location wake-ups arrive on the location

@@ -16,8 +16,10 @@ class ActivityUpdatesWatchdogTest {
   private val deliveries = MutableStateFlow(0L)
   private var reRegistrations = 0
 
+  private var now = 0L
+
   private fun TestScope.watchdog() =
-      ActivityUpdatesWatchdog(backgroundScope, deliveries) { reRegistrations++ }
+      ActivityUpdatesWatchdog(backgroundScope, deliveries, { reRegistrations++ }, { now })
 
   @Test
   fun `a delivery within the wait means no re-registration`() = runTest {
@@ -124,6 +126,57 @@ class ActivityUpdatesWatchdogTest {
     runCurrent()
     watchdog.stop()
     advanceTimeBy(24.hours)
+    assertEquals(0, reRegistrations)
+  }
+
+  @Test
+  fun `still before the registration is a day old does not re-register`() = runTest {
+    val watchdog = watchdog()
+    watchdog.start(deliveries.value)
+    deliveries.value++
+    runCurrent()
+    now += (ActivityUpdatesWatchdog.PROACTIVE_INTERVAL - 1.hours).inWholeMilliseconds
+    watchdog.onDeviceStill()
+    assertEquals(0, reRegistrations)
+  }
+
+  @Test
+  fun `still once the registration is a day old re-registers, once`() = runTest {
+    val watchdog = watchdog()
+    watchdog.start(deliveries.value)
+    deliveries.value++
+    runCurrent()
+    now += ActivityUpdatesWatchdog.PROACTIVE_INTERVAL.inWholeMilliseconds
+    watchdog.onDeviceStill()
+    assertEquals(1, reRegistrations)
+    // Another idle entry before the new registration is confirmed
+    watchdog.onDeviceStill()
+    assertEquals(1, reRegistrations)
+    // The new registration is confirmed, and a day later it's renewed again
+    watchdog.start(deliveries.value)
+    deliveries.value++
+    runCurrent()
+    now += ActivityUpdatesWatchdog.PROACTIVE_INTERVAL.inWholeMilliseconds
+    watchdog.onDeviceStill()
+    assertEquals(2, reRegistrations)
+  }
+
+  @Test
+  fun `still with no registration yet does nothing`() = runTest {
+    now += 48.hours.inWholeMilliseconds
+    watchdog().onDeviceStill()
+    assertEquals(0, reRegistrations)
+  }
+
+  @Test
+  fun `still while waiting on a missed activity leaves that check to it`() = runTest {
+    val watchdog = watchdog()
+    watchdog.start(deliveries.value)
+    deliveries.value++
+    runCurrent()
+    watchdog.onActivityMissed("Walking")
+    now += ActivityUpdatesWatchdog.PROACTIVE_INTERVAL.inWholeMilliseconds
+    watchdog.onDeviceStill()
     assertEquals(0, reRegistrations)
   }
 }
