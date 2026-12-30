@@ -355,7 +355,7 @@ class BackgroundService : LifecycleService(), Preferences.OnPreferenceChangeList
       currentDrivingIntervalSeconds =
           DrivingSpeedTier.intervalSecondsForSpeed(engageSpeedKmh, currentDrivingIntervalSeconds)
       locationRepo.currentMotionActivities = DetectedActivityChange.IN_VEHICLE.toMotionActivities()
-      activityMonitoringModeController.onVehicleSpeedDetected()
+      activityMonitoringModeController.onActivityChange(DetectedActivityChange.IN_VEHICLE)
       // AR missed the drive; if it has gone silent altogether, registering again may revive it.
       // Not when overriding an on-foot boost: AR set that, so it is delivering.
       if (!overridingOnFoot && activityUpdatesRegistered) {

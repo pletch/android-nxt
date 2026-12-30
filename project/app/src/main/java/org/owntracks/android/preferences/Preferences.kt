@@ -241,8 +241,9 @@ constructor(
   // threshold, so ordinary GNSS scatter between closely-spaced fixes can't trip it.
   @Preference var activityOnFootMinImplausibleJumpMetres: Int by preferencesStore
 
-  // Seconds you must stay active before the boost engages (entry dwell; 0 = immediate). Filters
-  // brief Activity Recognition bursts so they don't flap the locator.
+  // Seconds you must stay on foot (or cycling) before the boost engages (entry dwell; 0 =
+  // immediate). Filters brief Activity Recognition bursts so they don't flap the locator. Driving
+  // boosts at once.
   @Preference var activityEntryDelaySeconds: Int by preferencesStore
 
   // Seconds of sustained "still" before the on-foot boost reverts (slow-out hysteresis).

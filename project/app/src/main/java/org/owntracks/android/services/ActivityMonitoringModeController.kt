@@ -41,11 +41,13 @@ fun DetectedActivityChange.toMotionActivities(): List<String> =
  * [effectiveLocatorSettings]) without changing the user's stored config: on foot ->
  * [Preferences.locatorBoostedByActivity] (fixed on-foot interval); driving ->
  * [Preferences.locatorBoostedByDriving] (speed-tiered interval, see [DrivingSpeedTier]). The two
- * are mutually exclusive. Hysteresis: boost only after an optional entry dwell
+ * are mutually exclusive. Hysteresis: boost on foot only after an optional entry dwell
  * ([Preferences.activityEntryDelaySeconds]; 0 = immediate) so brief bursts the Activity Recognition
  * API reports don't flap the locator, and revert only after a sustained still period
- * ([Preferences.activityRevertDelaySeconds]). A manual monitoring-mode change clears the boost and
- * suppresses it until the next clean still -> active cycle.
+ * ([Preferences.activityRevertDelaySeconds]). Driving boosts without the dwell: vehicle detections
+ * already lag the start of a drive, and a further wait can outlast a short one. A manual
+ * monitoring-mode change clears the boost and suppresses it until the next clean still -> active
+ * cycle.
  *
  * The on-foot boost is suspended while the GNSS receiver can't get a fix (see [onGnssFixChanged]),
  * which mostly means walking around indoors: there the receiver runs at full power searching for
@@ -100,18 +102,7 @@ class ActivityMonitoringModeController(
     }
   }
 
-  /**
-   * Driving detected from GPS speed rather than Activity Recognition. Boosts like
-   * [onActivityChange] with [DetectedActivityChange.IN_VEHICLE], but without the entry delay: the
-   * delay is there to filter out brief bursts of activity, and a fix at vehicle speed already
-   * confirms the drive.
-   */
-  @Synchronized
-  fun onVehicleSpeedDetected() {
-    onActiveDetected(onFoot = false, skipEntryDelay = true)
-  }
-
-  private fun onActiveDetected(onFoot: Boolean, skipEntryDelay: Boolean = false) {
+  private fun onActiveDetected(onFoot: Boolean) {
     if (!proceedWithActiveDetection()) return
     cancelPendingRevert()
     if (preferences.monitoring == MonitoringMode.Move) {
@@ -130,9 +121,9 @@ class ActivityMonitoringModeController(
     }
     val alreadyBoosted = preferences.locatorBoostedByActivity || preferences.locatorBoostedByDriving
     val entryDelaySeconds = preferences.activityEntryDelaySeconds
-    if (alreadyBoosted || entryDelaySeconds <= 0 || skipEntryDelay) {
-      // Already high accuracy (just switch transport profile if needed), no entry dwell set, or
-      // the caller has already confirmed the activity.
+    if (!onFoot || alreadyBoosted || entryDelaySeconds <= 0) {
+      // Driving, already high accuracy (just switch transport profile if needed), or no entry
+      // dwell set.
       cancelPendingEntry()
       applyBoost(onFoot)
     } else {
@@ -143,21 +134,18 @@ class ActivityMonitoringModeController(
       cancelPendingEntry()
       entryJob = scope.launch {
         delay(entryDelaySeconds.seconds)
-        onEntryDwellElapsed(onFoot)
+        onEntryDwellElapsed()
       }
     }
   }
 
   @Synchronized
-  private fun onEntryDwellElapsed(onFoot: Boolean) {
+  private fun onEntryDwellElapsed() {
     entryJob = null
-    // State may have changed during the dwell (mode change, permission revoked, or the driving
-    // toggle switched off — onDrivingBoostFeatureDisabled can't cancel a pending entry because it
-    // only acts once a boost flag is set, so re-check here).
+    // State may have changed during the dwell (mode change or permission revoked).
     if (preferences.monitoring == MonitoringMode.Move || !hasPreciseLocation()) return
-    if (!onFoot && !preferences.boostLocatorWhileDriving) return
     Timber.i("Entry dwell elapsed; boosting locator to high accuracy")
-    applyBoost(onFoot)
+    applyBoost(onFoot = true)
   }
 
   /** Sets the appropriate boost flag; the two are mutually exclusive, so clear the other. */

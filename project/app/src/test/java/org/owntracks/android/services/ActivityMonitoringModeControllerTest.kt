@@ -264,20 +264,6 @@ class ActivityMonitoringModeControllerTest {
   }
 
   @Test
-  fun `a driving entry dwell does not boost after the driving toggle is switched off`() = runTest {
-    preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
-    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
-
-    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE) // dwell armed
-    preferences.boostLocatorWhileDriving = false // user opts out mid-dwell
-    controller.onDrivingBoostFeatureDisabled() // what the preference-change handler calls
-
-    advanceTimeBy(ENTRY_DELAY_SECONDS * 1000L + 1000L)
-    runCurrent()
-    assertFalse(preferences.locatorBoostedByDriving)
-  }
-
-  @Test
   fun `the driving toggle does not affect a pending on-foot entry dwell`() = runTest {
     preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
     val controller = ActivityMonitoringModeController(preferences, backgroundScope)
@@ -457,50 +443,40 @@ class ActivityMonitoringModeControllerTest {
   }
 
   @Test
-  fun `driving detected from speed boosts at once despite the entry delay`() = runTest {
+  fun `driving boosts at once despite the entry delay`() = runTest {
     preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
-    preferences.boostLocatorWhileDriving = true
-    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
-
-    controller.onVehicleSpeedDetected()
-    runCurrent()
-    assertTrue(preferences.locatorBoostedByDriving)
-  }
-
-  @Test
-  fun `driving from Activity Recognition still waits for the entry delay`() = runTest {
-    preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
-    preferences.boostLocatorWhileDriving = true
     val controller = ActivityMonitoringModeController(preferences, backgroundScope)
 
     controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
     runCurrent()
-    assertFalse(preferences.locatorBoostedByDriving)
-    advanceTimeBy(ENTRY_DELAY_SECONDS * 1000L + 1000L)
-    runCurrent()
     assertTrue(preferences.locatorBoostedByDriving)
   }
 
   @Test
-  fun `speed detection during a pending entry delay boosts at once`() = runTest {
-    preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
-    preferences.boostLocatorWhileDriving = true
-    val controller = ActivityMonitoringModeController(preferences, backgroundScope)
+  fun `driving during a pending on-foot entry delay boosts at once and cancels the entry`() =
+      runTest {
+        preferences.activityEntryDelaySeconds = ENTRY_DELAY_SECONDS
+        val controller = ActivityMonitoringModeController(preferences, backgroundScope)
 
-    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
-    advanceTimeBy(5_000L)
-    controller.onVehicleSpeedDetected()
-    runCurrent()
-    assertTrue(preferences.locatorBoostedByDriving)
-  }
+        controller.onActivityChange(DetectedActivityChange.ON_FOOT) // walking to the car
+        advanceTimeBy(5_000L)
+        controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
+        runCurrent()
+        assertTrue(preferences.locatorBoostedByDriving)
+
+        advanceTimeBy(ENTRY_DELAY_SECONDS * 1000L + 1000L)
+        runCurrent()
+        assertTrue(preferences.locatorBoostedByDriving)
+        assertFalse(preferences.locatorBoostedByActivity)
+      }
 
   @Test
-  fun `speed detection respects a manual monitoring override`() = runTest {
+  fun `driving respects a manual monitoring override`() = runTest {
     preferences.boostLocatorWhileDriving = true
     val controller = ActivityMonitoringModeController(preferences, backgroundScope)
     controller.onMonitoringModeChangedExternally(MonitoringMode.Significant)
 
-    controller.onVehicleSpeedDetected()
+    controller.onActivityChange(DetectedActivityChange.IN_VEHICLE)
     runCurrent()
     assertFalse(preferences.locatorBoostedByDriving)
   }
