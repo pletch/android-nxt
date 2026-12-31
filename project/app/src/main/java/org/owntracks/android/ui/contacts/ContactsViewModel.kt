@@ -24,7 +24,7 @@ import org.owntracks.android.preferences.Preferences
 import org.owntracks.android.services.MessageProcessor
 import org.owntracks.android.support.ContactActivity
 import org.owntracks.android.support.ContactFaceEncoder
-import org.owntracks.android.support.ContactImageBindingAdapter
+import org.owntracks.android.support.ContactImages
 import org.owntracks.android.test.ThresholdIdlingResourceInterface
 import timber.log.Timber
 
@@ -55,7 +55,7 @@ constructor(
     private val contactsRepo: ContactsRepo,
     private val geocoderProvider: GeocoderProvider,
     private val preferences: Preferences,
-    private val contactImages: ContactImageBindingAdapter,
+    private val contactImages: ContactImages,
     private val faceEncoder: ContactFaceEncoder,
     private val messageProcessor: MessageProcessor,
     @param:Named("contactsActivityIdlingResource")

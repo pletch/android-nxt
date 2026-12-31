@@ -4,9 +4,6 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.hilt.android)
-  // Kotlin is provided by AGP's built-in Kotlin support; the legacy-kapt plugin
-  // drives data binding's annotation processing (everything else is on KSP).
-  alias(libs.plugins.android.legacy.kapt)
   alias(libs.plugins.ktfmt)
   alias(libs.plugins.ksp)
   alias(libs.plugins.kotlin.plugin.serialization)
@@ -179,12 +176,8 @@ android {
   buildFeatures {
     buildConfig = true
     compose = true
-    dataBinding = true
-    viewBinding = true
     resValues = true
   }
-
-  dataBinding { addKtx = true }
 
   packaging {
     resources.excludes.add("META-INF/*")

@@ -19,10 +19,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.databinding.DataBindingUtil
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EarlyEntryPoint
 import dagger.hilt.android.EarlyEntryPoints
@@ -35,8 +33,6 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.conscrypt.Conscrypt
-import org.owntracks.android.di.CustomBindingComponentBuilder
-import org.owntracks.android.di.CustomBindingEntryPoint
 import org.owntracks.android.geocoding.GeocoderProvider
 import org.owntracks.android.logging.CrashLog
 import org.owntracks.android.logging.TimberInMemoryLogTree
@@ -78,8 +74,6 @@ open class BaseApp :
      */
     fun scheduler(): Scheduler
 
-    fun bindingComponentProvider(): Provider<CustomBindingComponentBuilder>
-
     fun messageProcessor(): MessageProcessor
 
     fun notificationManager(): NotificationManagerCompat
@@ -93,10 +87,6 @@ open class BaseApp :
 
   private val workerFactory: HiltWorkerFactory by lazy {
     EarlyEntryPoints.get(this, ApplicationEntrypoint::class.java).workerFactory()
-  }
-
-  private val bindingComponentProvider: Provider<CustomBindingComponentBuilder> by lazy {
-    EarlyEntryPoints.get(this, ApplicationEntrypoint::class.java).bindingComponentProvider()
   }
 
   private val notificationManager: NotificationManagerCompat by lazy {
@@ -119,12 +109,6 @@ open class BaseApp :
     super.onCreate()
 
     setGlobalExceptionHandler()
-
-    val dataBindingComponent = bindingComponentProvider.get().build()
-    val dataBindingEntryPoint =
-        EntryPoints.get(dataBindingComponent, CustomBindingEntryPoint::class.java)
-
-    DataBindingUtil.setDefaultComponent(dataBindingEntryPoint)
 
     /*
     Deliberately does not cancel any scheduled work here. WorkManager starts the process itself to

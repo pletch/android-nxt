@@ -3,9 +3,7 @@ package org.owntracks.android.ui
 import android.Manifest
 import androidx.test.filters.MediumTest
 import androidx.test.rule.GrantPermissionRule
-import com.adevinta.android.barista.assertion.BaristaVisibilityAssertions.assertDisplayed
 import com.adevinta.android.barista.interaction.BaristaClickInteractions.clickBack
-import com.adevinta.android.barista.interaction.BaristaClickInteractions.clickOn
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -13,7 +11,7 @@ import org.junit.Test
 import org.owntracks.android.BuildConfig
 import org.owntracks.android.R
 import org.owntracks.android.testutils.TestWithAnActivity
-import org.owntracks.android.testutils.scrollToPreferenceWithText
+import org.owntracks.android.testutils.clickOnPreference
 import org.owntracks.android.testutils.waitUntilTaggedTextContains
 import org.owntracks.android.testutils.writeToPreference
 import org.owntracks.android.ui.preferences.PreferencesActivity
@@ -44,19 +42,16 @@ class ActivityMonitoringPreferenceTests : TestWithAnActivity<PreferencesActivity
         BuildConfig.FLAVOR == "gms",
     )
 
-    clickOn(R.string.preferencesAdvanced)
-
-    scrollToPreferenceWithText(R.string.preferencesAutoMonitoringByActivity)
-    assertDisplayed(R.string.preferencesAutoMonitoringByActivity)
-    clickOn(R.string.preferencesAutoMonitoringByActivity)
+    composeRule.clickOnPreference(R.string.preferencesAdvanced)
+    composeRule.clickOnPreference(R.string.preferencesAutoMonitoringByActivity)
 
     // The tuning preferences depend on the toggle, so they're only editable once it's enabled.
-    writeToPreference(R.string.preferencesActivityOnFootLocatorInterval, "18")
-    writeToPreference(R.string.preferencesActivityOnFootLocatorDisplacement, "15")
-    writeToPreference(R.string.preferencesActivityRevertDelay, "90")
+    composeRule.writeToPreference(R.string.preferencesActivityOnFootLocatorInterval, "18")
+    composeRule.writeToPreference(R.string.preferencesActivityOnFootLocatorDisplacement, "15")
+    composeRule.writeToPreference(R.string.preferencesActivityRevertDelay, "90")
 
     clickBack()
-    clickOn(R.string.configurationManagement)
+    composeRule.clickOnPreference(R.string.configurationManagement)
 
     listOf(
             "\"autoMonitoringByActivity\": true",
